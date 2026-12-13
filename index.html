@@ -381,7 +381,7 @@
 <div id="home" class="overlay">
   <div class="homeTop">
     <span>⚓ NAVAL AIR COMMAND</span>
-    <span class="homeVersion">v2.0.1 PWA</span>
+    <span class="homeVersion">v2.3 PWA</span>
   </div>
   <div class="homeLayout">
     <section class="homeLeft">
@@ -832,6 +832,54 @@ const sfx={
       osc(delay,2.6,peak*0.62,"sawtooth",freq,28);
       osc(delay,2.8,peak*0.72,"sine",freq*0.72,20);
     });
+  },
+  boosterI(){
+    /* デモI「ブシュン………オーバーフローゴォぉぉぉ」間隔1.05秒 */
+    initAudio();if(!AC)return;
+    if(AC.state==="suspended")AC.resume();
+    const t0=AC.currentTime+0.02;
+    const bus=AC.createGain();bus.gain.value=1.5;
+    const clip=AC.createWaveShaper();const curve=new Float32Array(1024);
+    for(let i=0;i<1024;i++){const x=i/512-1;curve[i]=Math.tanh(x*7);}
+    clip.curve=curve;clip.oversample="4x";
+    bus.connect(clip);clip.connect(AC.destination);
+    const env=(g,t,peak,hold,dur)=>{
+      g.gain.setValueAtTime(0.0001,t);
+      g.gain.exponentialRampToValueAtTime(peak,t+0.012);
+      g.gain.setValueAtTime(peak,t+hold);
+      g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    };
+    const noise=(delay,dur,peak,type,freq,sweepTo,attack)=>{
+      const t=t0+delay,src=AC.createBufferSource();src.buffer=noiseBuf;src.loop=true;
+      const f=AC.createBiquadFilter();f.type=type;f.frequency.setValueAtTime(freq,t);
+      if(sweepTo)f.frequency.exponentialRampToValueAtTime(sweepTo,t+dur);
+      const g=AC.createGain();
+      g.gain.setValueAtTime(0.0001,t);
+      g.gain.exponentialRampToValueAtTime(peak,t+(attack||0.012));
+      g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+      src.connect(f);f.connect(g);g.connect(bus);src.start(t);src.stop(t+dur+0.05);
+    };
+    const osc=(delay,dur,peak,type,freq,sweepTo,attack)=>{
+      const t=t0+delay,o=AC.createOscillator();o.type=type;
+      o.frequency.setValueAtTime(freq,t);
+      if(sweepTo)o.frequency.exponentialRampToValueAtTime(sweepTo,t+dur);
+      const g=AC.createGain();
+      g.gain.setValueAtTime(0.0001,t);
+      g.gain.exponentialRampToValueAtTime(peak,t+(attack||0.012));
+      g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+      o.connect(g);g.connect(bus);o.start(t);o.stop(t+dur+0.05);
+    };
+    /* ブシュン：重く湿った噴射 */
+    noise(0,0.55,1.7,"lowpass",2600,500);
+    noise(0,0.35,1.1,"bandpass",900,300);
+    osc(0,0.5,1.0,"sine",150,55);
+    /* 1.05秒の間隔のあと、ゴォぉぉぉ */
+    noise(1.05,5.2,2.3,"lowpass",1500,110,0.85);
+    noise(1.05,4.4,1.7,"bandpass",520,140,0.8);
+    osc(1.05,5.4,1.15,"sawtooth",40,102,0.9);
+    osc(1.05,5.4,0.65,"square",80,204,0.9);
+    osc(1.05,5.6,1.25,"sine",28,42,0.9);
+    [1.5,2.1,2.8].forEach(d=>noise(d,0.5,0.9,"bandpass",760,220,0.05));
   },
   siren(){for(let i=0;i<4;i++)setTimeout(()=>tone(620,0.55,0.13,"triangle",980),i*580);}
 };
@@ -1382,6 +1430,30 @@ function makeNuclearMissileMesh(){
     curvedDecal(textTex,2.62,6.4,5.6,side,1.15);   /* 赤い縦書き文字 */
     curvedDecal(flagTex,1.90,2.5,-8.4,side,2.0);   /* 2段目にも国旗 */
   });
+  /* ロケットブースター：4基のストラップオン＋大型クラスターノズル */
+  const boosterFlames=[];
+  for(let i=0;i<4;i++){
+    const a=i*Math.PI/2+Math.PI/4;
+    const bx=Math.sin(a)*3.55,by=Math.cos(a)*3.55;
+    const booster=new THREE.Mesh(new THREE.CylinderGeometry(1.05,0.92,9.5,24),white);
+    booster.rotation.x=Math.PI/2;booster.position.set(bx,by,7.6);g.add(booster);
+    const bNose=new THREE.Mesh(new THREE.CylinderGeometry(0.92,0.25,2.4,24),red);
+    bNose.rotation.x=Math.PI/2;bNose.position.set(bx,by,1.7);g.add(bNose);
+    const bBand=new THREE.Mesh(new THREE.CylinderGeometry(1.08,1.08,0.8,24),red);
+    bBand.rotation.x=Math.PI/2;bBand.position.set(bx,by,10.9);g.add(bBand);
+    const bNozzle=new THREE.Mesh(new THREE.CylinderGeometry(0.95,0.55,1.7,24),steel);
+    bNozzle.rotation.x=Math.PI/2;bNozzle.position.set(bx,by,13.1);g.add(bNozzle);
+    const bFlame=new THREE.Mesh(new THREE.ConeGeometry(0.95,7.5,22),
+      new THREE.MeshBasicMaterial({color:0xff9a30,transparent:true,opacity:.92}));
+    bFlame.rotation.x=Math.PI/2;bFlame.position.set(bx,by,17.6);g.add(bFlame);
+    const bCore=new THREE.Mesh(new THREE.ConeGeometry(0.5,5.4,18),
+      new THREE.MeshBasicMaterial({color:0xfff6c8,transparent:true,opacity:.97}));
+    bCore.rotation.x=Math.PI/2;bCore.position.set(bx,by,16.6);g.add(bCore);
+    boosterFlames.push(bFlame,bCore);
+    /* 本体とつなぐアーム */
+    const arm=new THREE.Mesh(new THREE.BoxGeometry(0.5,1.6,2.2),steel);
+    arm.position.set(bx*0.72,by*0.72,5.2);arm.rotation.z=-a;g.add(arm);
+  }
   /* ノズルと炎 */
   const nozzle=new THREE.Mesh(new THREE.CylinderGeometry(2.3,1.5,2.4,30),steel);
   nozzle.rotation.x=Math.PI/2;nozzle.position.z=13.8;g.add(nozzle);
@@ -1396,7 +1468,7 @@ function makeNuclearMissileMesh(){
   flameCore.rotation.x=Math.PI/2;flameCore.position.z=18.8;g.add(flameCore);
   g.userData.thickRoundNuclear=false;
   g.userData.northKoreaRocket=true;
-  g.userData.flame=flame;g.userData.flameCore=flameCore;
+  g.userData.flame=flame;g.userData.flameCore=flameCore;g.userData.boosterFlames=boosterFlames;
   g.userData.parts=g.children.length;
   g.userData.diameter=5.5;g.userData.length=33.5;
   return g;
@@ -1798,6 +1870,7 @@ function spawnWave(n){
     spawnEnemyShip(t,base,980,lateral,depth,commander);
   });
   allianceFeedText="🔵 アオイ「左翼は私が押す！」　🟢 リン「右翼と支援は任せて」";
+  enemyStrat.icbmTimer=Math.max(30,44-wave*3);enemyStrat.nuclearTimer=Math.max(60,95-wave*6);if(enemyStrat.icbm&&enemyStrat.icbm.mesh)scene.remove(enemyStrat.icbm.mesh);enemyStrat.icbm=null;if(enemyStrat.nuclear){scene.remove(enemyStrat.nuclear.mesh);enemyStrat.nuclear=null;}
   nuclear.ready=true;nuclear.phase=null;nuclear.t=0;nuclear.view=false;if(nuclear.mesh){scene.remove(nuclear.mesh);nuclear.mesh=null;}updateNuclearButton();
   const jets=Math.min(2+n,7);
   for(let i=0;i<jets;i++)setTimeout(()=>{if(mode!=="over"&&mode!=="home")spawnEnemyJet();},i*2200);
@@ -2056,7 +2129,7 @@ function fireICBM(){
   if(icbmGauge<100){msg("ICBMゲージ不足（"+Math.floor(icbmGauge)+"%）");return;}
   const best=mostImportantEnemyShip();
   if(!best){msg("ICBM標的なし");return;}
-  icbmGauge=0;icbm.phase="warning";icbm.t=0;icbm.targetRef=best;icbm.targetType=best.type;
+  icbmGauge=0;icbm._defense=null;icbm._defenseElapsed=0;icbm.phase="warning";icbm.t=0;icbm.targetRef=best;icbm.targetType=best.type;
   icbm.target.copy(best.g.position);icbm.target.y=4;
   playerRevealed=Math.max(playerRevealed,10);
   spawnRing(icbm.target.clone().setY(3),0xff5340,430,10.6);
@@ -2115,6 +2188,13 @@ function updateICBM(dt){
     icbm.target.copy(icbm.targetRef.g.position);icbm.target.y=4;
   }
   updateIcbmWarning();
+  icbm._defenseElapsed=(icbm._defenseElapsed||0)+dt;
+  if(icbm.mesh)scheduleDefense(icbm,()=>icbm.mesh?icbm.mesh.position.clone():null,"enemy",1,"敵の防衛ミサイル",()=>{
+    if(icbm.mesh)scene.remove(icbm.mesh);
+    icbm.mesh=null;icbm.phase=null;icbm.view=false;icbm._defense=null;icbm._defenseElapsed=0;
+    carrier.g.userData.hatch.position.x=0;updateIcbmWarning();
+    msg("ICBMは迎撃された…");
+  },[3.4,5.6]);
   const m=icbm.mesh;
   if(icbm.phase==="launch"){
     m.position.y+=dt*(26+icbm.t*150);
@@ -2199,6 +2279,207 @@ function icbmImpact(){
   msg("爆心地に近いほどダメージ大／遠いほど減衰");
 }
 
+
+
+/* ---------- 防衛ミサイル（確定迎撃、敵味方共通） ---------- */
+let interceptors=[];
+function launchInterceptor(fromPos,targetPos,success,onHit,label){
+  const mesh=makeMissileMesh(false);mesh.scale.setScalar(1.5);
+  mesh.position.copy(fromPos);scene.add(mesh);
+  interceptors.push({mesh,t:0,from:fromPos.clone(),target:targetPos.clone(),success,onHit,label});
+  sfx.missile();
+}
+function updateInterceptors(dt){
+  for(let i=interceptors.length-1;i>=0;i--){
+    const it=interceptors[i];it.t+=dt;
+    const k=clamp(it.t/0.85,0,1);
+    it.mesh.position.lerpVectors(it.from,it.target,k);
+    it.mesh.lookAt(it.target);
+    for(let j=0;j<4*QUALITY[quality].part;j++)
+      spawnP(it.mesh.position.x,it.mesh.position.y,it.mesh.position.z,rand(-6,6),rand(-6,6),rand(-6,6),
+        rand(0.7,1.3),rand(7,13),0.75,0.9,1,{drag:0.8,grow:1.6});
+    if(k>=1){
+      scene.remove(it.mesh);interceptors.splice(i,1);
+      if(it.success){
+        explosionFX(it.target.clone(),2.6);
+        burst(it.target.clone(),70,80,1.6,13,1,0.62,0.28,{up:36,drag:0.9,grow:2});
+        shake=Math.max(shake,1.1);sfx.boom(true);
+        banner("🛡️ "+it.label+" 迎撃成功！！",2800);
+        if(it.onHit)it.onHit();
+      }else{
+        explosionFX(it.target.clone(),1.2);
+        msg("🛡️ "+it.label+" 迎撃失敗…");
+      }
+    }
+  }
+}
+function defenseAttempt(incoming,side,prob,label,onHit){
+  /* side: "ally" 味方が防衛 / "enemy" 敵が防衛。確率はランダム */
+  const ships=side==="ally"?allyShips:enemies;
+  const alive=ships.filter(x=>!x.dying);
+  let from=null;
+  if(side==="ally")from=carrier.g.position.clone().add(V3(0,42,0));
+  else if(alive.length)from=alive[Math.floor(Math.random()*alive.length)].g.position.clone().add(V3(0,36,0));
+  if(!from)return;
+  const success=Math.random()<prob;
+  launchInterceptor(from,incoming.clone(),success,onHit,label);
+  msg("🛡️ "+(side==="ally"?"味方":"敵")+"の防衛ミサイル発射！ 確定迎撃！");
+}
+function scheduleDefense(obj,getPos,side,prob,label,onHit,times){
+  obj._defense=obj._defense||{done:0};
+  const elapsedT=obj._defenseElapsed||0;
+  if(obj._defense.done<times.length&&elapsedT>=times[obj._defense.done]){
+    obj._defense.done++;
+    const pos=getPos();
+    if(pos)defenseAttempt(pos,side,prob,label,onHit);
+  }
+}
+
+/* ---------- 敵の戦略兵器（敵ICBM＋敵核） ---------- */
+const enemyStrat={icbmTimer:38,icbm:null,nuclearTimer:85,nuclearUsedWave:0,nuclear:null};
+function mostImportantAllyTarget(){
+  /* 敵ICBMは味方の最重要艦を狙う。プレイヤー空母が最優先 */
+  let best={kind:"carrier",pos:carrier.g.position,name:"板子の空母",priority:100};
+  for(const a of allyShips){
+    if(a.dying)continue;
+    const pr=ICBM_PRIORITY[a.type]||0;
+    if(pr>best.priority)best={kind:"ally",ref:a,pos:a.g.position,name:SHIP_TYPES[a.type].name,priority:pr};
+  }
+  return best;
+}
+function enemyStrategicImpact(p,radius,centerDmg,label){
+  const falloff=(d,r)=>d>=r?0:0.16+0.84*Math.pow(1-d/r,1.55);
+  explosionFX(p.clone().setY(16),radius>600?8:6);
+  burst(p.clone().setY(10),170,160,2.2,17,1,0.55,0.22,{up:130,drag:0.9,grow:2});
+  spawnRing(p.clone().setY(3),0xffd9a0,radius*2,4);
+  splashFX(p,7);flashLight(p.clone().setY(70),0xffc080,7,2000);
+  shake=Math.max(shake,2.8);mutedUntil=0;sfx.icbmImpactGod();
+  const flashEl=$("flash");flashEl.style.transition="none";flashEl.style.opacity=1;
+  requestAnimationFrame(()=>{flashEl.style.transition="opacity 1.1s ease-out";flashEl.style.opacity=0;});
+  let hit=0;
+  const cd=Math.hypot(carrier.g.position.x-p.x,carrier.g.position.z-p.z);
+  const cf=falloff(cd,radius);
+  if(cf>0){hit++;damageCarrier(centerDmg*0.62*cf);}
+  for(const a of [...allyShips]){if(a.dying)continue;
+    const d=Math.hypot(a.g.position.x-p.x,a.g.position.z-p.z),f=falloff(d,radius);
+    if(f>0){hit++;damageAllyShip(a,centerDmg*f,a.g.position.clone().setY(10));}}
+  for(const w of wingmen){if(w.dying||w.state==="parked"||w.state==="down")continue;
+    const d=w.g.position.distanceTo(p),f=falloff(d,radius);
+    if(f>0)damageWingman(w,centerDmg*0.08*f,w.g.position);}
+  if(pj.active){const d=pj.g.position.distanceTo(p),f=falloff(d,radius);
+    if(f>0)damagePlayerJet(centerDmg*0.07*f);}
+  /* 敵側にも巻き添え */
+  for(const e of [...enemies]){if(e.dying)continue;
+    const d=Math.hypot(e.g.position.x-p.x,e.g.position.z-p.z),f=falloff(d,radius);
+    if(f>0)damageEnemyShip(e,centerDmg*0.25*f,e.g.position.clone().setY(10));}
+  banner(label+" 着弾！ 味方"+hit+"隻が被弾",3000);
+}
+function startEnemyIcbm(){
+  const src=enemies.find(e=>e.type==="carrier"&&!e.dying)||enemies.find(e=>!e.dying);
+  if(!src)return;
+  const tgt=mostImportantAllyTarget();
+  enemyStrat.icbm={t:0,phase:"warning",mesh:null,src,target:tgt.pos.clone().setY(4),targetName:tgt.name};
+  sfx.icbmAlarmPure();
+  banner("⚠️ 敵ICBM 発射準備！",2600);
+  msg("敵がICBMで「"+tgt.name+"」を狙っている！ 範囲から離れろ！");
+  spawnRing(enemyStrat.icbm.target.clone().setY(3),0xff2222,430,10.4);
+  allianceFeedText="⚠️ 敵ICBM探知！ 標的は"+tgt.name;
+}
+function startEnemyNuclear(){
+  const tgt=mostImportantAllyTarget();
+  enemyStrat.nuclear={t:0,mesh:makeNuclearMissileMesh(),target:tgt.pos.clone().setY(4),targetName:tgt.name,warned:false};
+  enemyStrat.nuclear.mesh.scale.setScalar(2.55);
+  enemyStrat.nuclear.mesh.position.set(2600,90,-2400);
+  scene.add(enemyStrat.nuclear.mesh);
+  enemyStrat.nuclearUsedWave=wave;
+  sfx.icbmAlarmPure();
+  banner("☢️ 敵核ミサイル接近！",3000);
+  msg("敵連合が核を発射！ 着弾まで10秒、標的は"+tgt.name+"！");
+  spawnRing(enemyStrat.nuclear.target.clone().setY(3),0xff2222,720,10);
+  allianceFeedText="☢️ 敵核ミサイル探知！ 全艦、爆心地から離れろ！";
+}
+function updateEnemyStrategic(dt){
+  if(mode==="home"||mode==="over")return;
+  /* 敵ICBM：WAVEが進むほど間隔が短くなる */
+  if(!enemyStrat.icbm){
+    enemyStrat.icbmTimer-=dt;
+    if(enemyStrat.icbmTimer<=0&&enemies.some(e=>!e.dying)){
+      startEnemyIcbm();
+      enemyStrat.icbmTimer=Math.max(34,58-wave*4)+rand(0,10);
+    }
+  }else{
+    const e=enemyStrat.icbm;e.t+=dt;
+    const tgt=mostImportantAllyTarget();e.target.copy(tgt.pos).setY(4);e.targetName=tgt.name;
+    if(e.phase==="warning"&&e.t>=3.2){
+      e.phase="flight";e.t=0;
+      e.mesh=makeMissileMesh(true);e.mesh.scale.set(2.6,2.6,3.4);
+      e.from=(e.src&&!e.src.dying?e.src.g.position.clone():V3(900,30,-900)).add(V3(0,26,0));
+      e.mesh.position.copy(e.from);scene.add(e.mesh);
+      banner("⚠️ 敵ICBM 発射！ 着弾まで7秒",2200);sfx.icbmLaunch();
+    }else if(e.phase==="flight"){
+      const k=clamp(e.t/7.15,0,1);
+      const P0=e.from,P3=e.target;
+      const P1=P0.clone().add(V3(0,1500,0)),P2=P3.clone().add(V3(160,1450,-120));
+      const a=P0.clone().lerp(P1,k),b=P1.clone().lerp(P2,k),c=P2.clone().lerp(P3,k);
+      const d=a.clone().lerp(b,k),f=b.clone().lerp(c,k);
+      e.mesh.position.copy(d.clone().lerp(f,k));
+      const tan=f.clone().sub(d);
+      if(tan.lengthSq()>0.01)e.mesh.lookAt(e.mesh.position.clone().add(tan));
+      for(let i=0;i<8*QUALITY[quality].part;i++)
+        spawnP(e.mesh.position.x+rand(-3,3),e.mesh.position.y+rand(-3,3),e.mesh.position.z+rand(-3,3),
+          rand(-10,10),rand(-16,6),rand(-10,10),rand(1.2,2.4),rand(12,24),1,rand(0.45,0.75),0.3,{drag:0.7,grow:2});
+      e._defenseElapsed=e.t;
+      scheduleDefense(e,()=>e.mesh?e.mesh.position.clone():null,"ally",1,"味方の防衛ミサイル",()=>{
+        if(e.mesh)scene.remove(e.mesh);enemyStrat.icbm=null;
+        msg("敵ICBMを迎撃した！");
+      },[2.2,4.6]);
+      if(!enemyStrat.icbm)return;
+      if(k>=1){
+        const p=e.target.clone();scene.remove(e.mesh);enemyStrat.icbm=null;
+        enemyStrategicImpact(p,430,1250,"⚠️ 敵ICBM");
+      }
+    }
+  }
+  /* 敵核：1WAVEに1回、終盤に撃ってくる */
+  if(!enemyStrat.nuclear&&enemyStrat.nuclearUsedWave!==wave){
+    enemyStrat.nuclearTimer-=dt;
+    if(enemyStrat.nuclearTimer<=0&&enemies.some(e=>!e.dying))startEnemyNuclear();
+  }else if(enemyStrat.nuclear){
+    const e=enemyStrat.nuclear;e.t+=dt;
+    const tgt=mostImportantAllyTarget();e.target.copy(tgt.pos).setY(4);
+    const k=clamp(e.t/10,0,1),u=k*k*(3-2*k)*0.35+Math.pow(k,1.22)*0.65;
+    const P0=V3(2600,90,-2400),P3=e.target;
+    const horiz=P3.clone().sub(P0);horiz.y=0;
+    const dist=horiz.length(),dir=horiz.clone().normalize();
+    const apex=Math.max(1900,dist*0.62);
+    const P1=P0.clone().add(V3(0,apex*0.92,0)).addScaledVector(dir,dist*0.04);
+    const P2=P3.clone().add(V3(0,apex,0)).addScaledVector(dir,-dist*0.30);
+    const a=P0.clone().lerp(P1,u),b=P1.clone().lerp(P2,u),c=P2.clone().lerp(P3,u);
+    const d=a.clone().lerp(b,u),f=b.clone().lerp(c,u);
+    e.mesh.position.copy(d.clone().lerp(f,u));
+    const tan=f.clone().sub(d);
+    if(tan.lengthSq()>0.01){
+      const look=new THREE.Matrix4().lookAt(e.mesh.position,e.mesh.position.clone().add(tan),V3(0,1,0));
+      e.mesh.quaternion.slerp(new THREE.Quaternion().setFromRotationMatrix(look),1-Math.exp(-dt*3.2));
+    }
+    if(e.t>=8&&!e.warned){e.warned=true;sfx.icbmAlarmPure();banner("☢️ 敵核 再突入！",2000);}
+    for(let i=0;i<10*QUALITY[quality].part;i++)
+      spawnP(e.mesh.position.x+rand(-4,4),e.mesh.position.y+rand(-4,4),e.mesh.position.z+rand(-4,4),
+        rand(-14,14),rand(-24,10),rand(-14,14),rand(1.4,2.8),rand(16,34),1,rand(0.4,0.8),0.3,{drag:0.55,grow:2.4});
+    e._defenseElapsed=e.t;
+    scheduleDefense(e,()=>e.mesh?e.mesh.position.clone():null,"ally",1,"味方の防衛ミサイル",()=>{
+      if(e.mesh)scene.remove(e.mesh);enemyStrat.nuclear=null;enemyStrat.nuclearTimer=95;
+      msg("敵核を迎撃した！");
+    },[4.2,7.0]);
+    if(!enemyStrat.nuclear)return;
+    if(k>=1){
+      const p=e.target.clone();scene.remove(e.mesh);enemyStrat.nuclear=null;
+      enemyStrat.nuclearTimer=95;
+      enemyStrategicImpact(p,720,3200,"☢️ 敵核");
+    }
+  }
+}
+
 /* ---------- 核援護要請（ゴッツイ核） ---------- */
 const nuclear={ready:true,phase:null,t:0,mesh:null,target:V3(),targetRef:null,after:0,usedWave:0,lastHitShips:0,lastHitJets:0,view:false,launched:false,reentryWarned:false,total:10};
 const NK_LAUNCH_POS=V3(-2500,26,-2300);
@@ -2273,8 +2554,9 @@ function requestNuclearSupport(){
   if(!nuclear.ready){msg("☢️ 核援護はこのWAVEでは使用済み。次WAVEで再要請可能");return;}
   const best=mostImportantEnemyShip();
   if(!best){msg("核援護の標的なし");return;}
-  nuclear.ready=false;nuclear.usedWave=wave;nuclear.phase="request";nuclear.t=0;nuclear.view=false;nuclear.launched=false;nuclear.reentryWarned=false;
+  nuclear.ready=false;nuclear._defense=null;nuclear.usedWave=wave;nuclear.phase="request";nuclear.t=0;nuclear.view=false;nuclear.launched=false;nuclear.reentryWarned=false;
   ensureNorthKoreaLaunchSite();
+  sfx.boosterI();
   nuclear.mesh=makeNuclearMissileMesh();nuclear.mesh.scale.setScalar(2.55);
   nuclear.mesh.position.copy(NK_LAUNCH_POS).add(V3(0,72,0));
   nuclear.mesh.quaternion.setFromEuler(new THREE.Euler(-Math.PI/2,0,0));scene.add(nuclear.mesh);
@@ -2287,7 +2569,7 @@ function requestNuclearSupport(){
 function launchNuclearSupport(){
   nuclear.phase="ascent";nuclear.launched=true;
   allianceFeedText="☢️ 北朝鮮の発射場からゴッツイ核が発射！ 大気圏外へ上昇中！";
-  updateNuclearCenter();sfx.icbmLaunch();updateNuclearButton();
+  updateNuclearCenter();updateNuclearButton();
   spawnRing(NK_LAUNCH_POS.clone().setY(44),0xffc9a0,360,2.8);
   burst(NK_LAUNCH_POS.clone().setY(52),110,120,2,18,1,0.62,0.3,{up:70,drag:1,grow:2.2});
   shake=Math.max(shake,1.2);
@@ -2389,7 +2671,14 @@ function updateNuclear(dt){
       const flick=1+Math.sin(elapsed*47)*0.16+Math.random()*0.12;
       if(m.userData.flame)m.userData.flame.scale.set(flick,flick,1+Math.sin(elapsed*39)*0.22);
       if(m.userData.flameCore)m.userData.flameCore.scale.set(flick,flick,1.1);
-      const tail=pos.clone().addScaledVector(tangent.clone().normalize(),-34);
+      (m.userData.boosterFlames||[]).forEach((f,i)=>{const bf=1+Math.sin(elapsed*53+i*1.7)*0.2;f.scale.set(bf,bf,1+Math.sin(elapsed*44+i)*0.25);});
+      nuclear._defenseElapsed=nuclear.t;
+    scheduleDefense(nuclear,()=>nuclear.mesh?nuclear.mesh.position.clone():null,"enemy",1,"敵の防衛ミサイル",()=>{
+      if(nuclear.mesh)scene.remove(nuclear.mesh);
+      nuclear.mesh=null;nuclear.phase=null;nuclear.view=false;nuclear._defense=null;
+      banner("☢️ 核は迎撃された…",3000);updateNuclearButton();updateNuclearCenter();
+    },[5.4,7.8]);
+    const tail=pos.clone().addScaledVector(tangent.clone().normalize(),-34);
       const reentry=nuclear.t>=8;
       for(let i=0;i<(reentry?16:10)*QUALITY[quality].part;i++)
         spawnP(tail.x+rand(-4,4),tail.y+rand(-4,4),tail.z+rand(-4,4),rand(-14,14),rand(-24,10),rand(-14,14),
@@ -4449,13 +4738,13 @@ function animate(){
       updateAllyShips(dt);
       updateEnemies(dt);
       updateProjectiles(dt);
-      updateICBM(dt);updateNuclear(dt);
+      updateICBM(dt);updateNuclear(dt);updateEnemyStrategic(dt);updateInterceptors(dt);
       updateLock();
       updateMissileLock(dt);
       updateEnemyArrows();
       updateHUD(dt);
     }else{
-      updateProjectiles(dt);updateICBM(dt);updateNuclear(dt);
+      updateProjectiles(dt);updateICBM(dt);updateNuclear(dt);updateEnemyStrategic(dt);updateInterceptors(dt);
       carrier.g.position.y-=dt*1.4;carrier.g.rotation.z+=dt*0.02;
     }
     updateParticles(dt);
