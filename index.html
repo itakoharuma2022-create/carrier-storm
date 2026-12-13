@@ -431,10 +431,45 @@
   <div class="tbtn" id="tView" data-k="view">👁️3人称</div>
 </div>
 
+
+<div id="aircraftSelect" class="hidden" style="position:fixed;inset:0;z-index:65;background:rgba(3,8,24,.88);color:#fff;padding:22px;overflow-y:auto">
+  <h2 style="text-align:center;letter-spacing:.2em">✈️ 発進する機体を選べ</h2>
+  <div style="display:flex;gap:16px;justify-content:center;flex-wrap:wrap;max-width:1100px;margin:auto">
+    <button class="airCard" data-air="bomber" style="flex:1;min-width:250px;max-width:340px;text-align:left;background:linear-gradient(160deg,#3a1408,#160a24);color:#fff;border:2px solid #ff8a50;border-radius:20px;padding:20px;cursor:pointer">
+      <div style="font-size:44px">🛩️💣</div><h3>爆撃機「重爆」</h3>
+      <p>遅くて巨大。だが上空から浴びせる爆撃は艦隊を粉砕する。F／ミサイルボタンで絨毯爆撃。</p>
+      <pre style="font-size:15px;line-height:1.7">速度   ██░░░░░░ 2
+旋回   ██░░░░░░ 2
+火力   ████████ 10
+爆撃   ████████ 10
+耐久   ██████░░ 8</pre>
+    </button>
+    <button class="airCard" data-air="fighter" style="flex:1;min-width:250px;max-width:340px;text-align:left;background:linear-gradient(160deg,#08283a,#0a1424);color:#fff;border:2px solid #54e0ff;border-radius:20px;padding:20px;cursor:pointer">
+      <div style="font-size:44px">✈️⚔️</div><h3>戦闘機「疾風」</h3>
+      <p>今までと同じ万能機。速度・旋回・火力のバランスが良く、翼下ミサイル4発斉射。</p>
+      <pre style="font-size:15px;line-height:1.7">速度   ██████░░ 7
+旋回   ██████░░ 7
+火力   █████░░░ 6
+爆撃   ███░░░░░ 4
+耐久   █████░░░ 6</pre>
+    </button>
+    <button class="airCard" data-air="recon" style="flex:1;min-width:250px;max-width:340px;text-align:left;background:linear-gradient(160deg,#083a20,#0a2414);color:#fff;border:2px solid #39ff88;border-radius:20px;padding:20px;cursor:pointer">
+      <div style="font-size:44px">🛰️👁️</div><h3>偵察機「千里眼」</h3>
+      <p>速度と小回りはピカイチ。潜水艦も見つけ、F／ミサイルボタンで撃沈まで消えない強力マークを付ける。攻撃は弱い。</p>
+      <pre style="font-size:15px;line-height:1.7">速度   ████████ 10
+旋回   ████████ 10
+火力   ██░░░░░░ 2
+爆撃   █░░░░░░░ 1
+耐久   ███░░░░░ 4
+索敵   ████████ 10</pre>
+    </button>
+  </div>
+  <div style="text-align:center;margin-top:18px"><button class="campClose" id="aircraftCancel">キャンセル</button></div>
+</div>
 <div id="home" class="overlay">
   <div class="homeTop">
     <span>⚓ NAVAL AIR COMMAND</span>
-    <span class="homeVersion">v3.7.1 PWA</span>
+    <span class="homeVersion">v3.8 PWA</span>
   </div>
   <div class="homeLayout">
     <section class="homeLeft">
@@ -507,7 +542,7 @@
           </div>
           <div id="tabOnlineStatus" style="font-weight:1000;color:#ffe2a8;text-align:center;min-height:30px"></div>
           <button class="campClose" id="onlineTestBtn">🔧 接続テスト</button>
-          <div class="controls">繋がらない時は、両方とも最新版（v3.7.1）を開いて、ホストが先にルームを作って待ってね。</div>
+          <div class="controls">繋がらない時は、両方とも最新版（v3.8）を開いて、ホストが先にルームを作って待ってね。</div>
         </div>
         <div class="homePane hidden" id="homePaneSettings">
           <h2>⚙️ 設定</h2>
@@ -3462,6 +3497,8 @@ document.querySelectorAll(".cmdBtn").forEach(btn=>{
     btn.blur();
   });
 });
+document.querySelectorAll(".airCard").forEach(c=>c.addEventListener("click",()=>{$("aircraftSelect").classList.add("hidden");applyAircraft(c.dataset.air);launchJet();}));
+$("aircraftCancel").addEventListener("click",()=>$("aircraftSelect").classList.add("hidden"));
 $("lockBtn").addEventListener("click",e=>{e.preventDefault();initAudio();toggleLockCamera();e.currentTarget.blur();});
 $("targetBtn").addEventListener("click",e=>{e.preventDefault();initAudio();cycleTarget();e.currentTarget.blur();});
 $("smokeBtn").addEventListener("click",e=>{e.preventDefault();initAudio();deployPlayerSmoke();e.currentTarget.blur();});
@@ -3484,8 +3521,19 @@ function updateGuide(){
 
 /* ---------- 発進 / 着艦 ---------- */
 let launchT=0,landT=0,launchPhase=0;const landFrom=V3();let landFromQ=new THREE.Quaternion();
+const AIRCRAFT={
+  bomber:{name:"爆撃機「重爆」",scale:2.25,speed:72,boost:96,brake:44,turn:0.62,gun:3.2,hp:220},
+  fighter:{name:"戦闘機「疾風」",scale:1,speed:112,boost:185,brake:58,turn:1,gun:1,hp:100},
+  recon:{name:"偵察機「千里眼」",scale:0.78,speed:158,boost:248,brake:76,turn:1.65,gun:0.35,hp:70},
+};
+let aircraftType="fighter",markedEnemy=null;
+function applyAircraft(type){
+  aircraftType=type;const a=AIRCRAFT[type];
+  pj.g.scale.setScalar(a.scale);pj.maxHp=a.hp;pj.hp=a.hp;
+  banner("✈️ "+a.name+" 発進準備",2000);
+}
 function toggleJet(){
-  if(mode==="ship")launchJet();
+  if(mode==="ship"){$("aircraftSelect").classList.remove("hidden");}
   else if(mode==="jet")landAssist();
 }
 const launchFx={active:false,label:"",total:0,done:0,timer:0,progress:0};
@@ -3723,10 +3771,13 @@ function setFleetCommand(cmd,announce=true){
 }
 function landAssist(){
   if(mode!=="jet")return;
-  if(pj.g.position.distanceTo(carrier.g.position)>680){msg("空母に近づいてから着艦（L）");return;}
   mode="landing";landT=0;landFrom.copy(pj.g.position);landFromQ.copy(pj.g.quaternion);
-  msg("着艦アシスト開始…");updateGuide();updateTouchLabels();
+  const dist=pj.g.position.distanceTo(carrier.g.position);
+  landDur=clamp(3.2+dist/260,3.2,9);
+  banner("🤖 自動操縦で母艦へ帰還中",2400);
+  msg("自動操縦ON。滑らかに着艦します");updateGuide();updateTouchLabels();
 }
+let landDur=4;
 function updateLaunchLand(dt){
   if(mode==="launch"){
     launchT+=dt;const k=clamp(launchT/1.95,0,1);
@@ -3751,11 +3802,15 @@ function updateLaunchLand(dt){
       msg("操縦開始！ NPC僚機がカタパルトから続く");updateGuide();
     }
   }else if(mode==="landing"){
-    landT+=dt;const k=clamp(landT/2.7,0,1),ease=k*k*(3-2*k);
-    const approach=carrier.g.localToWorld(V3(-14,carrier.g.userData.deckY+20,150));
+    landT+=dt;const k=clamp(landT/landDur,0,1),ease=k*k*(3-2*k);
+    const approach=carrier.g.localToWorld(V3(-14,carrier.g.userData.deckY+46,430));
     const deck=carrier.g.localToWorld(V3(-14,carrier.g.userData.deckY+1.6,64));
-    tmpV.lerpVectors(landFrom,approach,clamp(ease*1.6,0,1));
-    if(k>0.45)tmpV.lerp(deck,clamp((k-0.45)/0.55,0,1));
+    /* 3次ベジェで滑らかに：現在地→高空の進入点→甲板 */
+    const p0=landFrom,p1=landFrom.clone().lerp(approach,0.45).add(V3(0,60,0)),p2=approach,p3=deck;
+    const u=1-ease;
+    tmpV.set(0,0,0)
+      .addScaledVector(p0,u*u*u).addScaledVector(p1,3*u*u*ease)
+      .addScaledVector(p2,3*u*ease*ease).addScaledVector(p3,ease*ease*ease);
     pj.g.position.copy(tmpV);
     tmpQ.setFromEuler(new THREE.Euler(0,carrier.heading,0,"YXZ"));
     pj.g.quaternion.slerpQuaternions(landFromQ,tmpQ,ease);
@@ -3843,7 +3898,34 @@ function updateCarrier(dt){
 }
 
 /* ---------- 戦闘機更新 ---------- */
+let bombCd=0;
+function bomberDrop(){
+  if(bombCd>0)return;bombCd=2.6;
+  banner("💣 絨毯爆撃！！",1600);sfx.boom&&sfx.boom(true);
+  const center=pj.g.position.clone();center.y=4;
+  for(let i=0;i<14;i++){
+    const pos=center.clone();pos.x+=rand(-150,150);pos.z+=rand(-150,150);
+    setTimeout(()=>{explosionFX(pos.clone().setY(14),3.4);splashFX(pos,3);spawnRing(pos.clone().setY(3),0xffa050,120,1.4);},i*90);
+  }
+  for(const e of [...enemies]){if(e.dying)continue;
+    const d=Math.hypot(e.g.position.x-center.x,e.g.position.z-center.z);
+    if(d<300)damageEnemyShip(e,520*god.fire*(1-d/380),e.g.position.clone().setY(12));}
+  if(online.active&&online.opponent&&online.conn&&center.distanceTo(online.opponent.position)<320)
+    online.conn.send({type:"hit",dmg:Math.round(520*god.fire)});
+}
+function reconMark(){
+  let best=null,bd=1e12;
+  for(const e of enemies){if(e.dying)continue;const d=e.g.position.distanceTo(pj.g.position);if(d<bd){bd=d;best=e;}}
+  if(!best){msg("マーク対象なし");return;}
+  markedEnemy=best;best.marked=true;best.detected=true;
+  banner("👁️ マーク完了！ 撃沈まで消えない",2400);
+  msg("📍 "+SHIP_TYPES[best.type].name+"をマーク。味方艦隊も狙いやすくなる");
+  spawnRing(best.g.position.clone().setY(6),0x39ff88,150,3);
+}
 function updatePlayerJet(dt){
+  bombCd-=dt;
+  if(markedEnemy&&!markedEnemy.dying&&Math.random()<dt*1.4)
+    spawnRing(markedEnemy.g.position.clone().setY(8),0x39ff88,110,1.6);
   if(mode==="ship"||mode==="home"||mode==="over"){
     if(mode!=="over")parkJet(pj.g,5),pj.g.position.copy(carrier.g.localToWorld(V3(-14,carrier.g.userData.deckY+1.6,64)));
     return;
@@ -3859,7 +3941,7 @@ function updatePlayerJet(dt){
     if(Math.abs(pj.loopAngle-nearest)<0.02)pj.loopAngle=nearest;
   }
   pj.pitch=Math.sin(pj.loopAngle)*1.15;
-  pj.heading+=yawIn*1.28*dt;
+  pj.heading+=yawIn*1.28*AIRCRAFT[aircraftType].turn*dt;
   /* バレルロール：Q/Eキー or ロールボタン */
   if((keys.KeyQ||keys.KeyE||touchKeys.roll)&&!(pj.rollT>0)){
     pj.rollT=0.85;pj.rollDir=keys.KeyQ?-1:1;msg("🌀 バレルロール！");sfx.jetGun&&sfx.jetGun();
@@ -3867,7 +3949,7 @@ function updatePlayerJet(dt){
   let rollAngle=0;
   if(pj.rollT>0){pj.rollT-=dt;rollAngle=pj.rollDir*(1-Math.max(0,pj.rollT)/0.85)*Math.PI*2;}
   pj.bank=lerp(pj.bank,yawIn*1.05,dt*5.2);
-  let targetSpeed=input("boost")?185:input("brake")?58:112;
+  const AC=AIRCRAFT[aircraftType];let targetSpeed=input("boost")?AC.boost:input("brake")?AC.brake:AC.speed;
   targetSpeed*=Math.min(god.speed,6);
   pj.speed=lerp(pj.speed,targetSpeed,dt*(input("boost")?0.85:0.55));
   pj.g.quaternion.setFromEuler(new THREE.Euler(pj.loopAngle||0,pj.heading,pj.bank+rollAngle,"YXZ"));
@@ -3893,11 +3975,15 @@ function updatePlayerJet(dt){
     for(const sx of[-3.4,3.4]){
       const from=pj.g.localToWorld(V3(sx,-0.2,-1));
       tmpV2.copy(aim).add(V3(rand(-9,9),rand(-7,7),rand(-9,9))).sub(from).normalize();
-      fireTracer(from,tmpV2,true,5.2*god.fire,760,"player");
+      fireTracer(from,tmpV2,true,5.2*god.fire*AIRCRAFT[aircraftType].gun,760,"player");
     }
     sfx.jetGun();shake=Math.max(shake,0.07);
   }
-  if(input("msl"))playerMissile();
+  if(input("msl")){
+    if(aircraftType==="bomber")bomberDrop();
+    else if(aircraftType==="recon")reconMark();
+    else playerMissile();
+  }
   const islandBelow=islandAt(p,8);
   if(islandBelow&&p.y<islandBelow.height+8){
     p.y=islandBelow.height+8;pj.pitch=Math.max(pj.pitch,0.18);
@@ -5147,8 +5233,8 @@ function updateCamera(dt){
     look=carrier.g.position.clone().setY(16);
     camPos.lerp(desired,clamp(dt*1.6,0,1));
   }else if((mode==="jet"||mode==="landing")&&jetThirdPerson){
-    camera.up.set(0,1,0).applyQuaternion(pj.g.quaternion);
-    desired=pj.g.localToWorld(V3(0,7,34));
+    camera.up.set(0,1,0); /* ロールしてもカメラは回らない。機体だけが回る */
+    desired=pj.g.position.clone().add(V3(Math.sin(pj.heading)*36,10,Math.cos(pj.heading)*36));
     camPos.lerp(desired,clamp(dt*7,0,1));
     look=pj.g.position.clone().addScaledVector(forwardOf(pj.g,tmpV),90);
     if(camera.fov!==68){camera.fov=68;camera.updateProjectionMatrix();}
