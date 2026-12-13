@@ -55,13 +55,13 @@
   #flightInfo{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:18px;font-weight:bold;font-size:15px}
   #flightInfo b{color:#8ef1ff;font-size:19px}
   #guide{position:absolute;top:196px;left:10px;font-size:11.5px;line-height:1.55;opacity:.92;max-width:300px}
-  #icbmCenter{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:45;width:min(520px,86vw);padding:16px 20px;box-sizing:border-box;text-align:center;color:#fff;background:radial-gradient(circle at 50% 35%,rgba(255,45,0,.88),rgba(120,0,0,.84) 58%,rgba(35,0,0,.88));border:3px solid #ffd23c;border-radius:20px;box-shadow:0 0 38px rgba(255,30,0,.9),inset 0 0 24px rgba(255,210,60,.4);pointer-events:none;animation:nuclearCenterPulse .48s infinite alternate}
-  #icbmCenterTitle{font-size:clamp(26px,4.6vw,44px);font-weight:1000;letter-spacing:.06em;line-height:1.05;text-shadow:0 0 16px #ffdf70,0 3px 0 #650000}
+  #icbmCenter{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:45;width:min(360px,84vw);padding:12px 16px;box-sizing:border-box;text-align:center;color:#fff;background:radial-gradient(circle at 50% 35%,rgba(255,45,0,.88),rgba(120,0,0,.84) 58%,rgba(35,0,0,.88));border:3px solid #ffd23c;border-radius:20px;box-shadow:0 0 38px rgba(255,30,0,.9),inset 0 0 24px rgba(255,210,60,.4);pointer-events:none}
+  #icbmCenterTitle{font-size:clamp(24px,4vw,34px);font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:1000;letter-spacing:.06em;line-height:1.05;text-shadow:0 0 16px #ffdf70,0 3px 0 #650000}
   #icbmCenterSub{margin-top:7px;font-size:clamp(14px,2.4vw,20px);font-weight:1000;color:#fff3b0;text-shadow:0 2px 8px #000}
-  #icbmCenterBar{height:10px;margin-top:12px;border:2px solid #ffd23c;border-radius:999px;overflow:hidden;background:rgba(0,0,0,.55)}
+  #icbmCenterBar{display:none;height:10px;margin-top:12px;border:2px solid #ffd23c;border-radius:999px;overflow:hidden;background:rgba(0,0,0,.55)}
   #icbmCenterBar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff2a00,#ffd23c,#fff)}
-  #icbmCenter.compact{width:min(340px,78vw);padding:10px 14px}
-  #icbmCenter.compact #icbmCenterTitle{font-size:clamp(22px,3.6vw,32px)}
+  #icbmCenter.compact{width:min(360px,84vw);padding:12px 16px}
+  #icbmCenter.compact #icbmCenterTitle{font-size:clamp(24px,4vw,34px)}
   #nuclearCenter{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:45;width:min(760px,92vw);padding:24px 28px;box-sizing:border-box;text-align:center;color:#fff;background:radial-gradient(circle at 50% 35%,rgba(255,45,0,.92),rgba(120,0,0,.88) 58%,rgba(35,0,0,.92));border:5px solid #ffd23c;border-radius:24px;box-shadow:0 0 55px rgba(255,30,0,.95),inset 0 0 34px rgba(255,210,60,.45);pointer-events:none;animation:nuclearCenterPulse .48s infinite alternate}
   #nuclearCenterTitle{font-size:clamp(34px,7vw,72px);font-weight:1000;letter-spacing:.08em;line-height:1.05;text-shadow:0 0 22px #ffdf70,0 4px 0 #650000}
   #nuclearCenterSub{margin-top:10px;font-size:clamp(17px,3.2vw,30px);font-weight:1000;color:#fff3b0;text-shadow:0 2px 8px #000}
@@ -373,7 +373,7 @@
 <div id="home" class="overlay">
   <div class="homeTop">
     <span>⚓ NAVAL AIR COMMAND</span>
-    <span class="homeVersion">v1.7.1 HOME</span>
+    <span class="homeVersion">v1.7.2 HOME</span>
   </div>
   <div class="homeLayout">
     <section class="homeLeft">
@@ -1979,18 +1979,15 @@ function icbmEta(){
 function updateIcbmWarning(){
   const oldBox=$("icbmWarning");if(oldBox)oldBox.classList.add("hidden");
   const box=$("icbmCenter");if(!box)return;
-  if(!icbm.phase){box.classList.add("hidden");box.classList.remove("compact");return;}
-  box.classList.remove("hidden");
-  const compact=icbm.phase!=="warning"||icbm.t>1.15;
-  box.classList.toggle("compact",compact);
-  const type=icbm.targetRef?SHIP_TYPES[icbm.targetRef.type]:null;
-  const dist=icbm.targetRef?Math.round(icbm.targetRef.g.position.distanceTo(carrier.g.position)):0;
-  const phaseTitle={warning:"☢️ ICBM WARNING",launch:"☢️ ICBM 発射",ascent:"☢️ ICBM 上昇中",cruise:"☢️ ICBM 大気圏外",reentry:"☢️ ICBM 再突入"};
-  $("icbmCenterTitle").textContent=compact?"着弾まで "+icbmEta().toFixed(1)+"秒":(phaseTitle[icbm.phase]||"☢️ ICBM");
-  $("icbmCenterSub").textContent=compact?"最重要標的へ飛翔中":
-    "🎯 最重要標的："+(type?type.icon+" "+type.name:"敵艦")+"　距離 "+dist+"m／着弾まで "+icbmEta().toFixed(1)+"秒";
-  const total=10.35,left=icbmEta();
-  $("icbmCenterBar").firstElementChild.style.width=clamp((1-left/total)*100,0,100)+"%";
+  if(!icbm.phase){box.classList.add("hidden");box.classList.remove("compact");updateIcbmWarning._key="";return;}
+  box.classList.remove("hidden");box.classList.add("compact");
+  const etaText=icbmEta().toFixed(1);
+  const phaseText={warning:"発射準備中",launch:"発射",ascent:"上昇中",cruise:"大気圏外",reentry:"再突入"}[icbm.phase]||"飛翔中";
+  const key=etaText+"|"+phaseText;
+  if(updateIcbmWarning._key===key)return;
+  updateIcbmWarning._key=key;
+  $("icbmCenterTitle").textContent="着弾まで "+etaText+"秒";
+  $("icbmCenterSub").textContent="☢️ ICBM "+phaseText;
 }
 function fireICBM(){
   if(icbm.phase){
