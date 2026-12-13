@@ -381,7 +381,7 @@
 <div id="home" class="overlay">
   <div class="homeTop">
     <span>⚓ NAVAL AIR COMMAND</span>
-    <span class="homeVersion">v2.0 PWA</span>
+    <span class="homeVersion">v2.0.1 PWA</span>
   </div>
   <div class="homeLayout">
     <section class="homeLeft">
@@ -1348,32 +1348,39 @@ function makeNuclearMissileMesh(){
     const fin=new THREE.Mesh(new THREE.BoxGeometry(0.22,2.6,3.6),whiteDark);
     fin.position.set(Math.sin(a)*3.15,Math.cos(a)*3.15,10.6);fin.rotation.z=-a;g.add(fin);
   }
-  /* 国旗を主張：両側面に大きな北朝鮮国旗＋赤い縦書き文字 */
-  const canvas=document.createElement("canvas");canvas.width=512;canvas.height=1024;
-  const ctx=canvas.getContext("2d");ctx.clearRect(0,0,512,1024);
-  /* 国旗（青・白・赤・白・青の横縞＋赤い円に白い星） */
-  const fx=36,fy=60,fw=440,fh=293;
-  ctx.fillStyle="#024fa2";ctx.fillRect(fx,fy,fw,fh);
-  ctx.fillStyle="#fff";ctx.fillRect(fx,fy+fh*0.17,fw,fh*0.66);
-  ctx.fillStyle="#ed1c27";ctx.fillRect(fx,fy+fh*0.22,fw,fh*0.56);
-  ctx.beginPath();ctx.arc(fx+fw*0.34,fy+fh*0.5,fh*0.21,0,Math.PI*2);ctx.fillStyle="#fff";ctx.fill();
-  ctx.fillStyle="#ed1c27";ctx.font="900 "+Math.round(fh*0.34)+"px sans-serif";
-  ctx.textAlign="center";ctx.textBaseline="middle";
-  ctx.fillText("★",fx+fw*0.34,fy+fh*0.52);
-  ctx.strokeStyle="rgba(0,0,0,.35)";ctx.lineWidth=4;ctx.strokeRect(fx,fy,fw,fh);
-  /* 赤い縦書き「광명성」＋核マーク */
-  ctx.fillStyle="#c51f24";ctx.font="900 150px sans-serif";
-  "광명성".split("").forEach((ch,i)=>ctx.fillText(ch,256,520+i*165));
-  const tex=new THREE.CanvasTexture(canvas);tex.encoding=THREE.sRGBEncoding;
-  [-1,1].forEach(side=>{
-    const decal=new THREE.Mesh(new THREE.PlaneGeometry(4.9,9.8),
-      new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide}));
-    decal.position.set(side*2.62,0,3.4);decal.rotation.y=side*Math.PI/2;decal.rotation.z=Math.PI;
-    g.add(decal);
-    const decal2=new THREE.Mesh(new THREE.PlaneGeometry(3.4,6.8),
-      new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide}));
-    decal2.position.set(side*1.92,0,-8.2);decal2.rotation.y=side*Math.PI/2;decal2.rotation.z=Math.PI;
-    g.add(decal2);
+  /* 国旗を主張：胴体に沿って曲げたデカールで馴染ませる */
+  const flagCanvas=document.createElement("canvas");flagCanvas.width=512;flagCanvas.height=340;
+  const fc=flagCanvas.getContext("2d");
+  fc.fillStyle="#024fa2";fc.fillRect(0,0,512,340);
+  fc.fillStyle="#fff";fc.fillRect(0,58,512,224);
+  fc.fillStyle="#ed1c27";fc.fillRect(0,75,512,190);
+  fc.beginPath();fc.arc(174,170,71,0,Math.PI*2);fc.fillStyle="#fff";fc.fill();
+  fc.fillStyle="#ed1c27";fc.font="900 116px sans-serif";fc.textAlign="center";fc.textBaseline="middle";
+  fc.fillText("★",174,176);
+  /* 端を透明にぼかして胴体へ馴染ませる */
+  const fade=fc.createLinearGradient(0,0,512,0);
+  fade.addColorStop(0,"rgba(0,0,0,1)");fade.addColorStop(0.12,"rgba(0,0,0,0)");
+  fade.addColorStop(0.88,"rgba(0,0,0,0)");fade.addColorStop(1,"rgba(0,0,0,1)");
+  fc.globalCompositeOperation="destination-out";fc.fillStyle=fade;fc.fillRect(0,0,512,340);
+  fc.globalCompositeOperation="source-over";
+  const flagTex=new THREE.CanvasTexture(flagCanvas);flagTex.encoding=THREE.sRGBEncoding;
+  const textCanvas=document.createElement("canvas");textCanvas.width=256;textCanvas.height=768;
+  const tc=textCanvas.getContext("2d");tc.clearRect(0,0,256,768);
+  tc.fillStyle="#c51f24";tc.font="900 168px sans-serif";tc.textAlign="center";tc.textBaseline="middle";
+  "광명성".split("").forEach((ch,i)=>tc.fillText(ch,128,140+i*245));
+  const textTex=new THREE.CanvasTexture(textCanvas);textTex.encoding=THREE.sRGBEncoding;
+  const curvedDecal=(tex,radius,height,z,side,thetaLen)=>{
+    const geo=new THREE.CylinderGeometry(radius,radius,height,36,1,true,
+      (side>0?Math.PI/2:-Math.PI/2)-thetaLen/2,thetaLen);
+    const mesh=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({
+      map:tex,transparent:true,side:THREE.DoubleSide,depthWrite:false,
+      polygonOffset:true,polygonOffsetFactor:-2}));
+    mesh.rotation.x=Math.PI/2;mesh.position.z=z;g.add(mesh);return mesh;
+  };
+  [1,-1].forEach(side=>{
+    curvedDecal(flagTex,2.60,3.4,-0.6,side,2.0);   /* 国旗：胴体に巻き付く */
+    curvedDecal(textTex,2.62,6.4,5.6,side,1.15);   /* 赤い縦書き文字 */
+    curvedDecal(flagTex,1.90,2.5,-8.4,side,2.0);   /* 2段目にも国旗 */
   });
   /* ノズルと炎 */
   const nozzle=new THREE.Mesh(new THREE.CylinderGeometry(2.3,1.5,2.4,30),steel);
