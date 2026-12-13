@@ -290,6 +290,15 @@
   .partBtn{padding:11px 15px;border-radius:999px;border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.09);color:#fff;font-weight:1000;cursor:pointer}
   .partBtn.sel{border-color:#ffd23c;background:rgba(255,176,60,.35)}
   .shipStats{text-align:center;font-weight:900;color:#ffe2a8;line-height:1.7}
+
+  #pauseMenu{position:fixed;inset:0;z-index:70;background:rgba(3,8,22,.78);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center}
+  .pauseCard{background:linear-gradient(160deg,#10244d,#2a1745);border:2px solid rgba(255,255,255,.28);border-radius:26px;padding:28px;width:min(430px,92vw);text-align:center;color:#fff;box-shadow:0 24px 70px rgba(0,0,0,.6)}
+  .pauseCard h2{font-size:34px;margin:0 0 6px}
+  .pauseCard .sub{color:#bcd7ff;font-weight:700;margin-bottom:18px}
+  .pauseBtn{display:block;width:100%;margin:10px 0;padding:16px;border:0;border-radius:16px;background:rgba(255,255,255,.12);color:#fff;font-size:19px;font-weight:1000;cursor:pointer}
+  .pauseBtn.main{background:#ffb03c;color:#231400}
+  .pauseBtn.danger{background:rgba(255,59,48,.28)}
+  #pauseTouchBtn{position:fixed;top:12px;right:12px;z-index:46;width:52px;height:52px;border-radius:16px;border:2px solid rgba(255,255,255,.35);background:rgba(8,18,40,.72);color:#fff;font-size:24px;font-weight:1000}
 </style>
 </head>
 <body>
@@ -406,7 +415,7 @@
 <div id="home" class="overlay">
   <div class="homeTop">
     <span>⚓ NAVAL AIR COMMAND</span>
-    <span class="homeVersion">v3.2.1 PWA</span>
+    <span class="homeVersion">v3.3 PWA</span>
   </div>
   <div class="homeLayout">
     <section class="homeLeft">
@@ -506,6 +515,28 @@
   </div>
   <div id="onlineStatus" style="font-weight:1000;color:#ffe2a8;font-size:19px;min-height:30px"></div>
   <button class="campClose" id="onlineClose">ホームへ戻る</button>
+</div>
+
+<button id="pauseTouchBtn" class="hidden" aria-label="ポーズ">⏸</button>
+<div id="pauseMenu" class="hidden">
+  <div class="pauseCard">
+    <h2>⏸ ポーズ</h2>
+    <div class="sub" id="pauseSub">作戦一時停止中</div>
+    <button class="pauseBtn main" id="pauseResumeBtn">▶️ 再開する</button>
+    <button class="pauseBtn" id="pauseRestartBtn">🔄 最初からやり直す</button>
+    <button class="pauseBtn" id="pauseShipyardBtn">🛠️ 造船所</button>
+    <button class="pauseBtn" id="pauseCampaignBtn">🗾 全世界制覇</button>
+    <div style="margin:14px 0 4px;font-weight:900;color:#bcd7ff">画質</div>
+    <div class="qrow" id="pauseQualityRow">
+      <button class="qbtn" data-q="potato">超軽量</button>
+      <button class="qbtn" data-q="low">低</button>
+      <button class="qbtn" data-q="mid">中</button>
+      <button class="qbtn" data-q="high">高</button>
+      <button class="qbtn" data-q="ultra">ウルトラ</button>
+      <button class="qbtn" data-q="god">神</button>
+    </div>
+    <button class="pauseBtn danger" id="pauseHomeBtn">🏠 ホームへ戻る</button>
+  </div>
 </div>
 <div id="gameover" class="overlay hidden">
   <div class="title" id="overTitle">空母 撃沈…</div>
@@ -3009,11 +3040,22 @@ function updateOnline(dt){
     online.conn.send({type:"state",x:carrier.g.position.x,z:carrier.g.position.z,h:carrier.heading,hp:carrier.hp});
   }
 }
+
+function openPause(){
+  if(mode==="home"||mode==="over")return;
+  paused=true;
+  const region=campaign.region>=0?REGIONS[campaign.region].name+" ラウンド"+campaign.round+"／"+REGIONS[campaign.region].rounds:"WAVE "+wave;
+  $("pauseSub").textContent=region+"　SCORE "+fmtNum(score);
+  document.querySelectorAll("#pauseQualityRow .qbtn").forEach(x=>x.classList.toggle("sel",x.dataset.q===userQuality));
+  $("pauseMenu").classList.remove("hidden");
+}
+function closePause(){paused=false;$("pauseMenu").classList.add("hidden");}
+function togglePause(){if($("pauseMenu").classList.contains("hidden"))openPause();else closePause();}
 function startGame(){
   initAudio();
   const stats=loadHomeStats();stats.sorties=(stats.sorties||0)+1;saveHomeStats(stats);
   $("home").classList.add("hidden");$("gameover").classList.add("hidden");
-  $("hud").classList.remove("hidden");
+  $("hud").classList.remove("hidden");$("pauseTouchBtn").classList.remove("hidden");
   resetGame();resetCameraView();updateGuide();updateTouchLabels();
   banner("⚓ 出撃！ 味方NPC艦隊と敵艦隊を迎撃せよ",2600);
 }
@@ -3070,7 +3112,7 @@ addEventListener("keydown",e=>{
   if(e.code==="KeyV"){resetCameraView();msg("📷 視点を正面へ戻しました");}
   if(e.code==="KeyH"){god.on=!god.on;$("godToggle").classList.toggle("on",god.on);
     $("godPanel").classList.toggle("hidden",!god.on);msg("GOD MODE "+(god.on?"ON":"OFF"));}
-  if(e.code==="KeyP"){paused=!paused;msg(paused?"一時停止":"再開");}
+  if(e.code==="KeyP"||e.code==="Escape")togglePause();
 });
 addEventListener("keyup",e=>keys[e.code]=false);
 /* 画面ドラッグで視点だけを回す。左クリック長押し射撃・右クリックミサイルも併用できる。 */
@@ -4966,6 +5008,13 @@ $("onlineBtn").addEventListener("click",()=>$("onlineScreen").classList.remove("
 $("onlineClose").addEventListener("click",()=>$("onlineScreen").classList.add("hidden"));
 $("onlineHostBtn").addEventListener("click",hostOnline);
 $("onlineJoinBtn").addEventListener("click",()=>joinOnline($("onlineCodeInput").value.trim()));
+$("pauseTouchBtn").addEventListener("click",togglePause);
+$("pauseResumeBtn").addEventListener("click",closePause);
+$("pauseRestartBtn").addEventListener("click",()=>{closePause();startGame();});
+$("pauseHomeBtn").addEventListener("click",()=>{closePause();mode="home";campaign.region=-1;$("hud").classList.add("hidden");$("pauseTouchBtn").classList.add("hidden");$("home").classList.remove("hidden");});
+$("pauseShipyardBtn").addEventListener("click",()=>{renderShipyard();$("shipyardScreen").classList.remove("hidden");});
+$("pauseCampaignBtn").addEventListener("click",()=>{renderCampaign();$("campaignScreen").classList.remove("hidden");});
+document.querySelectorAll("#pauseQualityRow .qbtn").forEach(b=>b.addEventListener("click",()=>{userQuality=b.dataset.q;autoPerfLevel=0;applyQuality();syncQualityUI();document.querySelectorAll("#pauseQualityRow .qbtn").forEach(x=>x.classList.toggle("sel",x.dataset.q===userQuality));}));
 saveHomeStats(loadHomeStats());
 /* ---------- UI配線 ---------- */
 document.querySelectorAll("#qualityRow .qbtn").forEach(b=>{
