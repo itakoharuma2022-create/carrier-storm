@@ -381,7 +381,7 @@
 <div id="home" class="overlay">
   <div class="homeTop">
     <span>⚓ NAVAL AIR COMMAND</span>
-    <span class="homeVersion">v1.9 PWA</span>
+    <span class="homeVersion">v2.0 PWA</span>
   </div>
   <div class="homeLayout">
     <section class="homeLeft">
@@ -1318,88 +1318,80 @@ function makeMissileMesh(big){
 }
 function makeNuclearMissileMesh(){
   const g=new THREE.Group();
-  const olive=new THREE.MeshStandardMaterial({color:0x556238,roughness:.62,metalness:.28});
-  const oliveDark=new THREE.MeshStandardMaterial({color:0x394426,roughness:.72,metalness:.24});
-  const oliveLight=new THREE.MeshStandardMaterial({color:0x6b7745,roughness:.58,metalness:.3});
-  const steel=new THREE.MeshStandardMaterial({color:0x30363a,roughness:.42,metalness:.72});
-  const red=new THREE.MeshStandardMaterial({color:0xa51f1f,roughness:.55,metalness:.25});
-  const yellow=new THREE.MeshBasicMaterial({color:0xffd23c});
-  /* 太く丸い主胴体：細長いミサイルではなく、ずんぐりした核弾頭 */
-  const body=new THREE.Mesh(new THREE.CylinderGeometry(4.15,4.35,12.8,36),olive);
-  body.rotation.x=Math.PI/2;body.position.z=0.6;g.add(body);
-  const nose=new THREE.Mesh(new THREE.SphereGeometry(4.18,36,24),oliveDark);
-  nose.scale.set(1,1,1.28);nose.position.z=-5.55;g.add(nose);
-  const noseCap=new THREE.Mesh(new THREE.SphereGeometry(2.55,28,18),steel);
-  noseCap.scale.set(1,1,0.72);noseCap.position.z=-9.25;g.add(noseCap);
-  const rear=new THREE.Mesh(new THREE.SphereGeometry(4.28,36,24),oliveDark);
-  rear.scale.set(1,1,0.78);rear.position.z=6.75;g.add(rear);
-  /* 胴体の分割リングと装甲バンド */
-  [-3.7,-0.7,2.3,5.2].forEach((z,i)=>{
-    const ring=new THREE.Mesh(new THREE.TorusGeometry(4.28,0.28,10,42),i%2?steel:oliveDark);
+  const white=new THREE.MeshStandardMaterial({color:0xf2f0ea,roughness:.42,metalness:.18});
+  const whiteDark=new THREE.MeshStandardMaterial({color:0xd8d5cc,roughness:.55,metalness:.2});
+  const steel=new THREE.MeshStandardMaterial({color:0x3a4046,roughness:.45,metalness:.7});
+  const red=new THREE.MeshStandardMaterial({color:0xb81f24,roughness:.5,metalness:.2});
+  /* 北朝鮮のロケット風：白く細長い多段式（写真の光明星みたいな形） */
+  const stage1=new THREE.Mesh(new THREE.CylinderGeometry(2.75,2.55,13.5,36),white);
+  stage1.rotation.x=Math.PI/2;stage1.position.z=4.2;g.add(stage1);
+  const skirt=new THREE.Mesh(new THREE.CylinderGeometry(3.25,2.75,2.6,36),whiteDark);
+  skirt.rotation.x=Math.PI/2;skirt.position.z=11.6;g.add(skirt);
+  const inter=new THREE.Mesh(new THREE.CylinderGeometry(2.55,2.05,2.2,36),whiteDark);
+  inter.rotation.x=Math.PI/2;inter.position.z=-3.6;g.add(inter);
+  const stage2=new THREE.Mesh(new THREE.CylinderGeometry(2.05,1.85,7.6,36),white);
+  stage2.rotation.x=Math.PI/2;stage2.position.z=-8.4;g.add(stage2);
+  const nose=new THREE.Mesh(new THREE.CylinderGeometry(1.85,0.55,4.6,36),white);
+  nose.rotation.x=Math.PI/2;nose.position.z=-14.4;g.add(nose);
+  const tip=new THREE.Mesh(new THREE.SphereGeometry(0.58,20,14),red);
+  tip.position.z=-16.7;g.add(tip);
+  /* 段の境目のリング */
+  [-2.5,-12.1,10.2].forEach(z=>{
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(z===-12.1?1.92:2.62,0.16,10,42),steel);
     ring.position.z=z;g.add(ring);
-    const glow=new THREE.Mesh(new THREE.TorusGeometry(4.36,0.07,8,42),
-      new THREE.MeshBasicMaterial({color:i%2?0xffd23c:0xff5a2c}));
-    glow.position.z=z+0.34;g.add(glow);
   });
-  /* 画像のような丸い補助タンク／膨らみ */
-  const tankGeo=THREE.CapsuleGeometry?new THREE.CapsuleGeometry(1.55,5.8,8,18):new THREE.SphereGeometry(1.8,22,16);
-  [[0,4.55,-1.2,0],[0,-4.55,3.8,0],[4.55,0,4.4,1],[-4.55,0,4.4,1]].forEach(([x,y,z,side])=>{
-    const tank=new THREE.Mesh(tankGeo,oliveLight);
-    tank.position.set(x,y,z);tank.rotation.x=Math.PI/2;
-    if(!THREE.CapsuleGeometry)tank.scale.set(1,1,2.7);
-    g.add(tank);
-    const cap=new THREE.Mesh(new THREE.SphereGeometry(1.48,20,14),oliveDark);
-    cap.position.set(x,y,z-3.55);g.add(cap);
-  });
-  /* 丸みのある大型フィン */
+  const redBand=new THREE.Mesh(new THREE.CylinderGeometry(2.62,2.62,1.1,36),red);
+  redBand.rotation.x=Math.PI/2;redBand.position.z=9.4;g.add(redBand);
+  /* 小さめのフィン */
   for(let i=0;i<4;i++){
-    const fin=new THREE.Mesh(new THREE.SphereGeometry(2.25,22,16),oliveDark);
     const a=i*Math.PI/2+Math.PI/4;
-    fin.scale.set(0.34,1.45,1.85);
-    fin.position.set(Math.sin(a)*4.55,Math.cos(a)*4.55,6.2);
-    fin.rotation.z=-a;g.add(fin);
-    const edge=new THREE.Mesh(new THREE.TorusGeometry(1.15,0.11,8,24),yellow);
-    edge.position.set(Math.sin(a)*5.55,Math.cos(a)*5.55,7.15);edge.rotation.y=Math.PI/2;g.add(edge);
+    const fin=new THREE.Mesh(new THREE.BoxGeometry(0.22,2.6,3.6),whiteDark);
+    fin.position.set(Math.sin(a)*3.15,Math.cos(a)*3.15,10.6);fin.rotation.z=-a;g.add(fin);
   }
-  /* 側面デカール：黄色い核文字、放射線マーク、赤い星 */
-  const canvas=document.createElement("canvas");canvas.width=512;canvas.height=256;
-  const ctx=canvas.getContext("2d");ctx.clearRect(0,0,512,256);
-  ctx.fillStyle="#ffd23c";ctx.font="900 54px sans-serif";ctx.fillText("조선인민군",28,58);
-  ctx.font="900 104px sans-serif";ctx.fillText("핵",34,164);
-  ctx.font="900 34px sans-serif";ctx.fillText("핵-01 · 500kt",30,218);
-  ctx.fillStyle="#ff3b25";ctx.font="900 92px sans-serif";ctx.fillText("☢",300,150);
-  ctx.beginPath();ctx.arc(420,190,42,0,Math.PI*2);ctx.fillStyle="#f4f0e6";ctx.fill();
-  ctx.fillStyle="#c51f24";ctx.font="900 66px sans-serif";ctx.fillText("★",388,214);
+  /* 国旗を主張：両側面に大きな北朝鮮国旗＋赤い縦書き文字 */
+  const canvas=document.createElement("canvas");canvas.width=512;canvas.height=1024;
+  const ctx=canvas.getContext("2d");ctx.clearRect(0,0,512,1024);
+  /* 国旗（青・白・赤・白・青の横縞＋赤い円に白い星） */
+  const fx=36,fy=60,fw=440,fh=293;
+  ctx.fillStyle="#024fa2";ctx.fillRect(fx,fy,fw,fh);
+  ctx.fillStyle="#fff";ctx.fillRect(fx,fy+fh*0.17,fw,fh*0.66);
+  ctx.fillStyle="#ed1c27";ctx.fillRect(fx,fy+fh*0.22,fw,fh*0.56);
+  ctx.beginPath();ctx.arc(fx+fw*0.34,fy+fh*0.5,fh*0.21,0,Math.PI*2);ctx.fillStyle="#fff";ctx.fill();
+  ctx.fillStyle="#ed1c27";ctx.font="900 "+Math.round(fh*0.34)+"px sans-serif";
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.fillText("★",fx+fw*0.34,fy+fh*0.52);
+  ctx.strokeStyle="rgba(0,0,0,.35)";ctx.lineWidth=4;ctx.strokeRect(fx,fy,fw,fh);
+  /* 赤い縦書き「광명성」＋核マーク */
+  ctx.fillStyle="#c51f24";ctx.font="900 150px sans-serif";
+  "광명성".split("").forEach((ch,i)=>ctx.fillText(ch,256,520+i*165));
   const tex=new THREE.CanvasTexture(canvas);tex.encoding=THREE.sRGBEncoding;
   [-1,1].forEach(side=>{
-    const decal=new THREE.Mesh(new THREE.PlaneGeometry(8.6,4.3),
+    const decal=new THREE.Mesh(new THREE.PlaneGeometry(4.9,9.8),
       new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide}));
-    decal.position.set(side*4.24,0.15,-1.15);decal.rotation.y=side*Math.PI/2;g.add(decal);
+    decal.position.set(side*2.62,0,3.4);decal.rotation.y=side*Math.PI/2;decal.rotation.z=Math.PI;
+    g.add(decal);
+    const decal2=new THREE.Mesh(new THREE.PlaneGeometry(3.4,6.8),
+      new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide}));
+    decal2.position.set(side*1.92,0,-8.2);decal2.rotation.y=side*Math.PI/2;decal2.rotation.z=Math.PI;
+    g.add(decal2);
   });
-  /* ハッチ、配管、警告灯 */
-  for(let i=0;i<8;i++){
-    const a=i/8*Math.PI*2;
-    const hatch=new THREE.Mesh(new THREE.BoxGeometry(1.35,0.28,2.1),i%2?oliveLight:oliveDark);
-    hatch.position.set(Math.sin(a)*4.28,Math.cos(a)*4.28,1.35);hatch.rotation.z=-a;g.add(hatch);
-    const lamp=new THREE.Mesh(new THREE.SphereGeometry(0.22,12,8),
-      new THREE.MeshBasicMaterial({color:i%2?0xffd23c:0xff352c}));
-    lamp.position.set(Math.sin(a)*4.48,Math.cos(a)*4.48,-3.25);g.add(lamp);
-  }
-  /* 太いノズルと炎 */
-  const nozzle=new THREE.Mesh(new THREE.CylinderGeometry(2.55,3.55,2.8,30),steel);
-  nozzle.rotation.x=Math.PI/2;nozzle.position.z=9.15;g.add(nozzle);
-  const inner=new THREE.Mesh(new THREE.CylinderGeometry(1.85,2.45,0.7,26),
+  /* ノズルと炎 */
+  const nozzle=new THREE.Mesh(new THREE.CylinderGeometry(2.3,1.5,2.4,30),steel);
+  nozzle.rotation.x=Math.PI/2;nozzle.position.z=13.8;g.add(nozzle);
+  const inner=new THREE.Mesh(new THREE.CylinderGeometry(1.6,1.15,0.6,26),
     new THREE.MeshBasicMaterial({color:0xff7a25}));
-  inner.rotation.x=Math.PI/2;inner.position.z=10.55;g.add(inner);
-  const flame=new THREE.Mesh(new THREE.ConeGeometry(2.65,8.8,28),
+  inner.rotation.x=Math.PI/2;inner.position.z=14.9;g.add(inner);
+  const flame=new THREE.Mesh(new THREE.ConeGeometry(2.1,11,28),
     new THREE.MeshBasicMaterial({color:0xffb03c,transparent:true,opacity:.92}));
-  flame.rotation.x=Math.PI/2;flame.position.z=14.6;g.add(flame);
-  const flameCore=new THREE.Mesh(new THREE.ConeGeometry(1.45,6.4,22),
-    new THREE.MeshBasicMaterial({color:0xfff2b0,transparent:true,opacity:.96}));
-  flameCore.rotation.x=Math.PI/2;flameCore.position.z=13.4;g.add(flameCore);
-  g.userData.thickRoundNuclear=true;g.userData.flame=flame;g.userData.flameCore=flameCore;
+  flame.rotation.x=Math.PI/2;flame.position.z=20.2;g.add(flame);
+  const flameCore=new THREE.Mesh(new THREE.ConeGeometry(1.15,8,22),
+    new THREE.MeshBasicMaterial({color:0xfff6c8,transparent:true,opacity:.97}));
+  flameCore.rotation.x=Math.PI/2;flameCore.position.z=18.8;g.add(flameCore);
+  g.userData.thickRoundNuclear=false;
+  g.userData.northKoreaRocket=true;
+  g.userData.flame=flame;g.userData.flameCore=flameCore;
   g.userData.parts=g.children.length;
-  g.userData.diameter=8.7;g.userData.length=21.5;
+  g.userData.diameter=5.5;g.userData.length=33.5;
   return g;
 }
 /* ---------- ゲーム状態 ---------- */
