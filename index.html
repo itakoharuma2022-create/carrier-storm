@@ -342,7 +342,8 @@
   <div id="minimapWrap"><canvas id="minimap" width="150" height="150"></canvas></div>
   <div id="flightInfo" class="panel hidden"><span>速度 <b id="spd">0</b> km/h</span><span>高度 <b id="alt">0</b> m</span><span id="modeLabel">✈️ 操縦中</span></div>
   <div id="guide" class="panel"></div>
-  <div id="banner"></div><div id="msg"></div>
+  <div id="banner"></div>
+<div id="oppPanel" class="hidden" style="position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:30;background:rgba(40,4,4,.82);border:2px solid #ff5a4a;border-radius:16px;color:#fff;padding:8px 18px;font-weight:1000;text-align:center">🌐 相手の空母 HP <span id="oppHpText">2200</span>　距離 <span id="oppDistText">-</span>m<div style="height:10px;background:#400;border-radius:6px;margin-top:5px"><div id="oppHpBar" style="height:100%;width:100%;background:#ff5a4a;border-radius:6px"></div></div></div><div id="msg"></div>
   <div id="icbmCenter" class="hidden">
     <div id="icbmCenterTitle">☢️ ICBM WARNING</div>
     <div id="icbmCenterSub">着弾まで --.-秒</div>
@@ -429,7 +430,7 @@
 <div id="home" class="overlay">
   <div class="homeTop">
     <span>⚓ NAVAL AIR COMMAND</span>
-    <span class="homeVersion">v3.6.1 PWA</span>
+    <span class="homeVersion">v3.6.3 PWA</span>
   </div>
   <div class="homeLayout">
     <section class="homeLeft">
@@ -450,7 +451,7 @@
         <button class="homeBtn" id="campaignBtn">🗾 全世界制覇<small>日本→南極・順番に制覇</small></button>
         <button class="homeBtn" id="homeMissionBtn">🎯 作戦概要<small>艦隊・島・煙幕・レーダー</small></button>
       </div>
-      <div id="homeNotice">夕日の海で、板子＋NPC指揮官2名の連合艦隊が待機中。</div>
+      <div id="homeNotice">夕日の海で、あなた＋NPC指揮官2名の連合艦隊が待機中。</div>
     </section>
     <section class="homeRight">
       <div class="homePanel">
@@ -462,7 +463,7 @@
         </div>
         <div class="homePane" id="homePaneMission">
           <h2>🎯 作戦概要</h2>
-          <div class="missionLine"><span>連合艦隊</span><b>板子＋アオイ＋リン（3名）</b></div>
+          <div class="missionLine"><span>連合艦隊</span><b>あなた＋アオイ＋リン（3名）</b></div>
           <div class="missionLine"><span>NPC航空隊</span><b>戦闘機6機</b></div>
           <div class="missionLine"><span>敵連合</span><b>クロガネ＋アカツキ＋シロガネ（3名）</b></div>
           <div class="missionLine"><span>勝利条件</span><b>敵艦隊を全滅</b></div>
@@ -502,7 +503,7 @@
           </div>
           <div id="tabOnlineStatus" style="font-weight:1000;color:#ffe2a8;text-align:center;min-height:30px"></div>
           <button class="campClose" id="onlineTestBtn">🔧 接続テスト</button>
-          <div class="controls">繋がらない時は、両方とも最新版（v3.6.1）を開いて、ホストが先にルームを作って待ってね。</div>
+          <div class="controls">繋がらない時は、両方とも最新版（v3.6.3）を開いて、ホストが先にルームを作って待ってね。</div>
         </div>
         <div class="homePane hidden" id="homePaneSettings">
           <h2>⚙️ 設定</h2>
@@ -1932,7 +1933,7 @@ function spawnEnemyJet(fromPos,commander=0){
   enemyJets.push(e);return e;
 }
 const ALLY_COMMANDERS=[
-  {name:"板子",icon:"👑",ship:"超巨大空母",style:"player",order:"連合指揮"},
+  {name:"あなた",icon:"👑",ship:"超巨大空母",style:"player",order:"連合指揮"},
   {name:"アオイ",icon:"🔵",ship:"空母アオイ",style:"attack",order:"前進攻撃"},
   {name:"リン",icon:"🟢",ship:"空母リン",style:"guard",order:"護衛・支援"}
 ];
@@ -1985,6 +1986,7 @@ function ensureAllyFleet(){
   if(reinforced&&wave>1)msg("🛡️ 味方NPC艦隊が増援・修理完了");
 }
 function spawnWave(n){
+  if(online.active){ensureAllyFleet();allianceFeedText="🌐 オンライン対戦中。味方NPC艦隊と一緒に相手の空母を狙え！";return;}
   ensureAllyFleet();
   const base=rand(0,Math.PI*2);
   const comp=n===1?["carrier","carrier","carrier","destroyer","destroyer","destroyer","cruiser","cruiser","battleship","missileCruiser","submarine"]
@@ -2102,6 +2104,7 @@ function damagePlayerJet(d){
   }
 }
 function checkWaveClear(){
+  if(online.active)return;
   if(waveTimer>=0)return;
   if(enemies.every(e=>e.dying)&&enemyJets.every(e=>e.dying)){
     addScore(500*wave);
@@ -2126,14 +2129,15 @@ function fireShell(from,targetPos,friendly,dmg,speed,source){
 }
 function checkOnlineHit(pos,dmg){
   if(!online.active||!online.opponent||!online.opponent.visible)return;
-  if(pos.distanceTo(online.opponent.position)<190){
+  if(online.conn&&pos.distanceTo(online.opponent.position)<280){
     online.conn.send({type:"hit",dmg:Math.round(dmg)});
     explosionFX(pos.clone().setY(16),2.2);showHit(pos.clone().setY(26),dmg,false,"🌐命中");
   }
 }
 function fireMainGuns(){
   if(carrier.gunCd>0)return;carrier.gunCd=0.85;playerRevealed=Math.max(playerRevealed,4);
-  const target=lockTarget&&!lockTarget.ref.dying?lockTarget.ref.g.position.clone().setY(lockTarget.kind==="ship"?6:lockTarget.ref.g.position.y)
+  const target=(online.active&&online.opponent&&online.opponent.visible)?online.opponent.position.clone().setY(8)
+    :lockTarget&&!lockTarget.ref.dying?lockTarget.ref.g.position.clone().setY(lockTarget.kind==="ship"?6:lockTarget.ref.g.position.y)
     :carrier.g.position.clone().add(forwardOf(carrier.g,V3()).multiplyScalar(520)).setY(4);
   for(const t of carrier.g.userData.turrets){
     for(const mz of t.userData.muzzles){
@@ -2312,8 +2316,9 @@ function fireICBM(){
     return;
   }
   if(icbmGauge<100){msg("ICBMゲージ不足（"+Math.floor(icbmGauge)+"%）");return;}
-  const best=mostImportantEnemyShip();
+  const best=(online.active&&online.opponent)?{g:online.opponent,type:"carrier",dying:false}:mostImportantEnemyShip();
   if(!best){msg("ICBM標的なし");return;}
+  if(online.active&&online.conn)online.conn.send({type:"icbm"});
   icbmGauge=0;icbm._defense=null;icbm._defenseElapsed=0;icbm.phase="warning";icbm.t=0;icbm.targetRef=best;icbm.targetType=best.type;
   icbm.target.copy(best.g.position);icbm.target.y=4;
   playerRevealed=Math.max(playerRevealed,10);
@@ -2459,6 +2464,7 @@ function icbmImpact(){
   for(const w of wingmen){if(w.dying||w.state==="parked"||w.state==="down")continue;
     const d=w.g.position.distanceTo(p),f=falloff(d,R);
     if(f>0)damageWingman(w,95*f,w.g.position);}
+  if(online.active&&online.opponent&&online.conn){const od=Math.hypot(online.opponent.position.x-p.x,online.opponent.position.z-p.z);const of=falloff(od,R);if(of>0){hitShips++;online.conn.send({type:"hit",dmg:Math.round(dmg*of)});}}
   const cd=Math.hypot(carrier.g.position.x-p.x,carrier.g.position.z-p.z);
   const cf=falloff(cd,R);
   if(cf>0)damageCarrier(330*god.icbm*cf);
@@ -2476,7 +2482,7 @@ function icbmImpact(){
 const enemyStrat={icbmTimer:38,icbm:null,nuclearTimer:85,nuclearUsedWave:0,nuclear:null};
 function mostImportantAllyTarget(){
   /* 敵ICBMは味方の最重要艦を狙う。プレイヤー空母が最優先 */
-  let best={kind:"carrier",pos:carrier.g.position,name:"板子の空母",priority:100};
+  let best={kind:"carrier",pos:carrier.g.position,name:"あなたの空母",priority:100};
   for(const a of allyShips){
     if(a.dying)continue;
     const pr=ICBM_PRIORITY[a.type]||0;
@@ -2697,8 +2703,9 @@ function requestNuclearSupport(){
     return;
   }
   if(!nuclear.ready){msg("☢️ 核援護はこのWAVEでは使用済み。次WAVEで再要請可能");return;}
-  const best=mostImportantEnemyShip();
+  const best=(online.active&&online.opponent)?{g:online.opponent,type:"carrier",dying:false}:mostImportantEnemyShip();
   if(!best){msg("核援護の標的なし");return;}
+  if(online.active&&online.conn)online.conn.send({type:"icbm"});
   nuclear.ready=false;nuclear._defense=null;nuclear.usedWave=wave;nuclear.phase="request";nuclear.t=0;nuclear.view=false;nuclear.launched=false;nuclear.reentryWarned=false;
   ensureNorthKoreaLaunchSite();
   sfx.boosterI();
@@ -2706,7 +2713,7 @@ function requestNuclearSupport(){
   nuclear.mesh.position.copy(NK_LAUNCH_POS).add(V3(0,72,0));
   nuclear.mesh.quaternion.setFromEuler(new THREE.Euler(Math.PI/2,0,0));scene.add(nuclear.mesh);
   nuclear.targetRef=best;nuclear.target.copy(best.g.position);nuclear.target.y=4;
-  allianceFeedText="📡 板子「北朝鮮へ援護要請！ ゴッツイ核を頼む！」";
+  allianceFeedText="📡 司令部「北朝鮮へ援護要請！ ゴッツイ核を頼む！」";
   updateNuclearCenter();
   msg("着弾まで10.0秒。もう一度核ボタンで北朝鮮から追跡");
   sfx.icbmAlarmPure();updateNuclearButton();
@@ -2764,6 +2771,7 @@ function nuclearImpact(){
     const d=Math.hypot(a.g.position.x-p.x,a.g.position.z-p.z),f=falloff(d,R);
     if(f>0)damageAllyShip(a,260*god.icbm*f,a.g.position.clone().setY(12));
   }
+  if(online.active&&online.opponent&&online.conn){const od=Math.hypot(online.opponent.position.x-p.x,online.opponent.position.z-p.z);if(od<R){hitShips++;online.conn.send({type:"hit",dmg:Math.round(dmg*falloff(od,R))});}}
   const carrierD=Math.hypot(carrier.g.position.x-p.x,carrier.g.position.z-p.z);
   if(carrierD<R)damageCarrier(180*god.icbm*falloff(carrierD,R));
   nuclear.lastHitShips=hitShips;nuclear.lastHitJets=hitJets;
@@ -3122,24 +3130,24 @@ function beginOnlineBattle(isHost){
   carrier.g.position.set(isHost?-650:650,0,0);
   carrier.heading=isHost?Math.PI/2:-Math.PI/2;
   carrier.g.rotation.y=carrier.heading;
-  banner("🌐 オンライン対戦 開始！ 相手の空母を撃沈せよ",3600);
+  banner("🌐 オンライン対戦 開始！ 相手の空母を撃沈せよ",3600);$("oppPanel").classList.remove("hidden");
   msg("相手は正面650m先。主砲・ミサイル・ICBMで攻撃！");
 }
 function setupOnlineConn(conn,isHost){
   online.conn=conn;online.isHost=isHost;
   conn.on("open",()=>{
     onlineLog("✅ 接続完了！ 開始合図を待っています…");
-    conn.send({type:"hello",name:"板子"});
-    if(isHost)setTimeout(()=>{conn.send({type:"start"});beginOnlineBattle(true);},600);
+    conn.send({type:"hello",name:"PLAYER"});
+    if(isHost){let tries=0;const iv=setInterval(()=>{conn.send({type:"start"});if(++tries>=10||online.gotState)clearInterval(iv);},700);setTimeout(()=>{if(!online.active)beginOnlineBattle(true);},600);}
   });
   conn.on("data",d=>{
     if(!d)return;
     if(d.type==="hello")onlineLog("✅ 相手と接続しました");
     else if(d.type==="start"&&!online.active)beginOnlineBattle(false);
-    else if(d.type==="state"&&online.opponent){
+    else if(d.type==="state"){online.gotState=true;if(!online.opponent)ensureOpponent();
       online.opponent.visible=true;
       online.opponent.position.set(d.x,0,d.z);online.opponent.rotation.y=d.h;online.oppHp=d.hp;
-      online.lastSeen=performance.now();
+      online.lastSeen=performance.now();if(d.hp<=0&&online.active){online.active=false;banner("🏆 勝利！ 相手の空母を撃沈した！",5000);sfx.fanfare&&sfx.fanfare();}
     }else if(d.type==="hit"){damageCarrier(d.dmg);msg("🌐 相手の攻撃が命中！");}
     else if(d.type==="icbm"){banner("☢️ 相手がICBM発射！",2600);sfx.icbmAlarmPure();}
     else if(d.type==="ping")conn.send({type:"pong",t:d.t});
@@ -3205,6 +3213,12 @@ function joinOnline(code){
   online.peer.on("error",e=>onlineLog("エラー："+e.type+"（コードを確認して再試行）"));
 }
 function updateOnline(dt){
+  if(online.active&&online.opponent){
+    const hpEl=$("oppHpText"),barEl=$("oppHpBar"),distEl=$("oppDistText");
+    if(hpEl)hpEl.textContent=Math.max(0,Math.round(online.oppHp));
+    if(barEl)barEl.style.width=clamp(online.oppHp/2200*100,0,100)+"%";
+    if(distEl)distEl.textContent=Math.round(carrier.g.position.distanceTo(online.opponent.position));
+  }
   if(!online.active||!online.conn||!online.conn.open)return;
   online.sendT-=dt;
   if(online.sendT<=0){
@@ -3233,7 +3247,7 @@ function startGame(){
   banner("⚓ 出撃！ 味方NPC艦隊と敵艦隊を迎撃せよ",2600);
 }
 function gameOver(){
-  mode="over";pj.active=false;
+  mode="over";$("oppPanel").classList.add("hidden");pj.active=false;
   explosionFX(carrier.g.position.clone().setY(14),5);sfx.boom(true);shake=2.4;
   const stats=loadHomeStats();
   stats.bestScore=Math.max(stats.bestScore||0,score);
@@ -4925,7 +4939,7 @@ function updateAlliancePanel(dt){
   if(allianceChatCd<=0&&mode!=="home"&&mode!=="over"){
     allianceChatCd=rand(13,20);
     const lines=[
-      "🔵 アオイ「敵左翼を押さえる。板子は中央を頼む！」",
+      "🔵 アオイ「敵左翼を押さえる。中央を頼む！」",
       "🟢 リン「補給と対空は任せて。無理はしないで」",
       "⚫ クロガネ「連合の中央を崩せ！」",
       "🔴 アカツキ「航空隊、全機発進！」",
@@ -5191,7 +5205,7 @@ $("onlineTestBtn").addEventListener("click",onlineConnectionTest);
 $("pauseTouchBtn").addEventListener("click",togglePause);
 $("pauseResumeBtn").addEventListener("click",closePause);
 $("pauseRestartBtn").addEventListener("click",()=>{closePause();startGame();});
-$("pauseHomeBtn").addEventListener("click",()=>{closePause();mode="home";campaign.region=-1;$("hud").classList.add("hidden");$("pauseTouchBtn").classList.add("hidden");$("home").classList.remove("hidden");});
+$("pauseHomeBtn").addEventListener("click",()=>{closePause();mode="home";campaign.region=-1;online.active=false;if(online.opponent)online.opponent.visible=false;$("oppPanel").classList.add("hidden");$("hud").classList.add("hidden");$("pauseTouchBtn").classList.add("hidden");$("home").classList.remove("hidden");});
 $("pauseShipyardBtn").addEventListener("click",()=>{renderShipyard();$("shipyardScreen").classList.remove("hidden");});
 $("pauseCampaignBtn").addEventListener("click",()=>{renderCampaign();$("campaignScreen").classList.remove("hidden");});
 document.querySelectorAll("#pauseQualityRow .qbtn").forEach(b=>b.addEventListener("click",()=>{userQuality=b.dataset.q;autoPerfLevel=0;applyQuality();syncQualityUI();document.querySelectorAll("#pauseQualityRow .qbtn").forEach(x=>x.classList.toggle("sel",x.dataset.q===userQuality));}));
