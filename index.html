@@ -389,7 +389,7 @@
 <div id="home" class="overlay">
   <div class="homeTop">
     <span>⚓ NAVAL AIR COMMAND</span>
-    <span class="homeVersion">v2.5.1 PWA</span>
+    <span class="homeVersion">v2.6 PWA</span>
   </div>
   <div class="homeLayout">
     <section class="homeLeft">
@@ -2224,11 +2224,9 @@ function spawnRing(pos,color,maxR,dur){
   scene.add(mesh);rings.push({mesh,t:0,dur,maxR});
 }
 function updateICBM(dt){
-  if(icbm.after>0){ /* キノコ雲の柱 */
-    icbm.after-=dt;const p=icbm.target;
-    for(let i=0;i<7*QUALITY[quality].part;i++)
-      spawnP(p.x+rand(-16,16),rand(6,60),p.z+rand(-16,16),rand(-7,7),rand(46,86),rand(-7,7),
-        rand(2.4,4.2),rand(22,40),0.98,rand(0.42,0.62),0.30,{drag:0.55,grow:2.6});
+  if(icbm.after>0){ /* めっちゃデカいキノコ雲 */
+    icbm.after-=dt;icbm.afterAge=(icbm.afterAge||0)+dt;
+    spawnMushroom(icbm.target,icbm.afterAge,1.45);
   }
   if(!icbm.phase){updateIcbmWarning();return;}
   icbm.t+=dt;
@@ -2310,7 +2308,7 @@ function icbmImpact(){
   spawnRing(p.clone().setY(26),0xff9a60,620,3.0);
   splashFX(p,7);
   flashLight(p.clone().setY(70),0xffc080,7,1900);
-  shake=Math.max(shake,2.6);mutedUntil=0;sfx.icbmImpactGod();icbm.impactSound="B神音割れ";icbm.after=3.6;
+  shake=Math.max(shake,2.6);mutedUntil=0;sfx.icbmImpactGod();icbm.impactSound="B神音割れ";icbm.after=8;icbm.afterAge=0;
   banner("☢️ ICBM 着弾！！",2400);
   const R=430,dmg=1450*god.icbm;
   const falloff=(d,radius)=>d>=radius?0:0.16+0.84*Math.pow(1-d/radius,1.55);
@@ -2383,6 +2381,7 @@ function enemyStrategicImpact(p,radius,centerDmg,label){
   for(const e of [...enemies]){if(e.dying)continue;
     const d=Math.hypot(e.g.position.x-p.x,e.g.position.z-p.z),f=falloff(d,radius);
     if(f>0)damageEnemyShip(e,centerDmg*0.25*f,e.g.position.clone().setY(10));}
+  enemyStrat.mushroom={p:p.clone(),t:0,dur:radius>600?12:8,scale:radius>600?1.9:1.45};
   banner(label+" 着弾！ 味方"+hit+"隻が被弾",3000);
 }
 function startEnemyIcbm(){
@@ -2428,6 +2427,7 @@ function updateEnemyWarning(){
   $("enemyWarningSub").textContent=sub;
 }
 function updateEnemyStrategic(dt){
+  if(enemyStrat.mushroom){const m=enemyStrat.mushroom;m.t+=dt;spawnMushroom(m.p,m.t,m.scale);if(m.t>m.dur)enemyStrat.mushroom=null;}
   if(mode==="home"||mode==="over"){const b=$("enemyWarning");if(b)b.classList.add("hidden");return;}
   updateEnemyWarning();
   /* 敵ICBM：WAVEが進むほど間隔が短くなる */
@@ -2596,7 +2596,7 @@ function launchNuclearSupport(){
 function nuclearImpact(){
   const p=nuclear.target.clone();
   if(nuclear.mesh)scene.remove(nuclear.mesh);
-  nuclear.mesh=null;nuclear.phase=null;nuclear.after=7;nuclear.view=false;
+  nuclear.mesh=null;nuclear.phase=null;nuclear.after=12;nuclear.afterAge=0;nuclear.view=false;
   const flashEl=$("flash");
   flashEl.style.transition="none";flashEl.style.opacity=1;
   requestAnimationFrame(()=>{flashEl.style.transition="opacity .22s ease-out";flashEl.style.opacity=0.42;});
@@ -2644,14 +2644,36 @@ function nuclearImpact(){
   msg("敵艦"+hitShips+"隻・敵機"+hitJets+"機に核爆発が命中！");
   updateNuclearButton();checkWaveClear();
 }
+
+function spawnMushroom(p,age,scale){
+  /* めっちゃデカいキノコ雲：太い柱＋巨大な傘 */
+  const q=QUALITY[quality].part;
+  const capY=(330+age*46)*scale, capR=(210+age*72)*scale;
+  for(let i=0;i<16*q;i++){ /* 柱 */
+    const a=rand(0,Math.PI*2),r=rand(0,64*scale);
+    spawnP(p.x+Math.cos(a)*r,rand(6,capY*0.92),p.z+Math.sin(a)*r,
+      Math.cos(a)*rand(2,14),rand(58,118)*scale,Math.sin(a)*rand(2,14),
+      rand(3.2,6.2),rand(52,105)*scale,0.97,rand(0.36,0.60),0.27,{drag:0.42,grow:3.1});
+  }
+  for(let i=0;i<20*q;i++){ /* 傘 */
+    const a=rand(0,Math.PI*2),r=Math.sqrt(Math.random())*capR;
+    spawnP(p.x+Math.cos(a)*r,capY+rand(-34,44)*scale,p.z+Math.sin(a)*r,
+      Math.cos(a)*rand(16,52)*scale,rand(-4,20),Math.sin(a)*rand(16,52)*scale,
+      rand(3.6,7),rand(78,150)*scale,0.99,rand(0.42,0.68),0.30,{drag:0.36,grow:3.4});
+  }
+  for(let i=0;i<6*q;i++){ /* 傘の縁の巻き込み */
+    const a=rand(0,Math.PI*2);
+    spawnP(p.x+Math.cos(a)*capR,capY-rand(10,70)*scale,p.z+Math.sin(a)*capR,
+      Math.cos(a)*rand(6,20),rand(-30,-8),Math.sin(a)*rand(6,20),
+      rand(3,5.6),rand(60,110)*scale,0.92,0.46,0.30,{drag:0.4,grow:3});
+  }
+}
 function updateNuclear(dt){
   updateNuclearCenter();
   if(nuclear.after>0){
-    nuclear.after-=dt;const p=nuclear.target;
-    for(let i=0;i<13*QUALITY[quality].part;i++)
-      spawnP(p.x+rand(-34,34),rand(8,95),p.z+rand(-34,34),rand(-10,10),rand(62,118),rand(-10,10),
-        rand(3,5.4),rand(30,56),0.98,rand(0.38,0.62),0.28,{drag:0.5,grow:2.8});
-    if(Math.random()<0.35)spawnRing(p.clone().setY(rand(8,42)),0xffb060,rand(520,980),rand(2.2,3.4));
+    nuclear.after-=dt;nuclear.afterAge=(nuclear.afterAge||0)+dt;const p=nuclear.target;
+    spawnMushroom(p,nuclear.afterAge,1.9);
+    if(Math.random()<0.3)spawnRing(p.clone().setY(rand(10,60)),0xffb060,rand(760,1450),rand(2.4,3.8));
   }
   if(!nuclear.phase)return;
   nuclear.t+=dt;
