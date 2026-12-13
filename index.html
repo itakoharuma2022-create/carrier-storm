@@ -389,7 +389,7 @@
 <div id="home" class="overlay">
   <div class="homeTop">
     <span>⚓ NAVAL AIR COMMAND</span>
-    <span class="homeVersion">v2.6 PWA</span>
+    <span class="homeVersion">v2.6.1 PWA</span>
   </div>
   <div class="homeLayout">
     <section class="homeLeft">
@@ -2202,7 +2202,7 @@ function launchICBM(){
   icbm.mesh=makeIcbmMesh();icbm.mesh.scale.setScalar(1.55);icbm.from=null;icbm.flightT=0;
   const siloPos=carrier.g.userData.silo.getWorldPosition(V3());
   icbm.mesh.position.copy(siloPos).y+=4;icbm.from=icbm.mesh.position.clone();icbm.flightT=0;icbm._spaceMsg=false;icbm._reentryMsg=false;ensureEarth();
-  icbm.mesh.quaternion.setFromEuler(new THREE.Euler(-Math.PI/2,0,0));
+  icbm.mesh.quaternion.setFromEuler(new THREE.Euler(Math.PI/2,0,0));
   scene.add(icbm.mesh);
   carrier.g.userData.hatch.position.x=8.8;
   spawnRing(siloPos.clone().setY(2.2),0xffc9a0,340,2.6);
@@ -2259,8 +2259,7 @@ function updateICBM(dt){
   m.position.copy(d.clone().lerp(f,u));
   const tan=f.clone().sub(d);
   if(tan.lengthSq()>0.01){
-    const look=new THREE.Matrix4().lookAt(m.position,m.position.clone().add(tan),V3(0,1,0));
-    m.quaternion.slerp(new THREE.Quaternion().setFromRotationMatrix(look),1-Math.exp(-dt*3.4));
+    m.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(V3(0,0,-1),tan.clone().normalize()),1-Math.exp(-dt*4.5));
   }
   const speed=dt>0?m.position.distanceTo(prev)/dt:0;
   icbm.speed=speed;
@@ -2399,7 +2398,7 @@ function startEnemyNuclear(){
   const tgt=mostImportantAllyTarget();
   enemyStrat.nuclear={t:0,mesh:makeNuclearMissileMesh(),target:tgt.pos.clone().setY(4),targetName:tgt.name,warned:false};
   enemyStrat.nuclear.mesh.scale.setScalar(2.55);
-  enemyStrat.nuclear.mesh.position.set(2600,90,-2400);
+  enemyStrat.nuclear.mesh.position.set(2600,90,-2400);enemyStrat.nuclear.mesh.quaternion.setFromEuler(new THREE.Euler(Math.PI/2,0,0));
   scene.add(enemyStrat.nuclear.mesh);
   enemyStrat.nuclearUsedWave=wave;
   sfx.icbmAlarmPure();
@@ -2454,7 +2453,7 @@ function updateEnemyStrategic(dt){
       const d=a.clone().lerp(b,k),f=b.clone().lerp(c,k);
       e.mesh.position.copy(d.clone().lerp(f,k));
       const tan=f.clone().sub(d);
-      if(tan.lengthSq()>0.01)e.mesh.lookAt(e.mesh.position.clone().add(tan));
+      if(tan.lengthSq()>0.01)e.mesh.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(V3(0,0,-1),tan.clone().normalize()),1-Math.exp(-dt*4.5));
       for(let i=0;i<8*QUALITY[quality].part;i++)
         spawnP(e.mesh.position.x+rand(-3,3),e.mesh.position.y+rand(-3,3),e.mesh.position.z+rand(-3,3),
           rand(-10,10),rand(-16,6),rand(-10,10),rand(1.2,2.4),rand(12,24),1,rand(0.45,0.75),0.3,{drag:0.7,grow:2});
@@ -2483,8 +2482,7 @@ function updateEnemyStrategic(dt){
     e.mesh.position.copy(d.clone().lerp(f,u));
     const tan=f.clone().sub(d);
     if(tan.lengthSq()>0.01){
-      const look=new THREE.Matrix4().lookAt(e.mesh.position,e.mesh.position.clone().add(tan),V3(0,1,0));
-      e.mesh.quaternion.slerp(new THREE.Quaternion().setFromRotationMatrix(look),1-Math.exp(-dt*3.2));
+      e.mesh.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(V3(0,0,-1),tan.clone().normalize()),1-Math.exp(-dt*4.5));
     }
     if(e.t>=8&&!e.warned){e.warned=true;sfx.icbmAlarmPure();banner("☢️ 敵核 再突入！",2000);}
     for(let i=0;i<10*QUALITY[quality].part;i++)
@@ -2577,7 +2575,7 @@ function requestNuclearSupport(){
   sfx.boosterI();
   nuclear.mesh=makeNuclearMissileMesh();nuclear.mesh.scale.setScalar(2.55);
   nuclear.mesh.position.copy(NK_LAUNCH_POS).add(V3(0,72,0));
-  nuclear.mesh.quaternion.setFromEuler(new THREE.Euler(-Math.PI/2,0,0));scene.add(nuclear.mesh);
+  nuclear.mesh.quaternion.setFromEuler(new THREE.Euler(Math.PI/2,0,0));scene.add(nuclear.mesh);
   nuclear.targetRef=best;nuclear.target.copy(best.g.position);nuclear.target.y=4;
   allianceFeedText="📡 板子「北朝鮮へ援護要請！ ゴッツイ核を頼む！」";
   updateNuclearCenter();
@@ -2685,7 +2683,7 @@ function updateNuclear(dt){
     const m=nuclear.mesh;
     if(nuclear.phase==="request"){
       m.position.copy(NK_LAUNCH_POS).add(V3(0,72+Math.sin(elapsed*28)*0.7,0));
-      m.quaternion.setFromEuler(new THREE.Euler(-Math.PI/2,0,0));
+      m.quaternion.setFromEuler(new THREE.Euler(Math.PI/2,0,0));
       if(Math.random()<0.65)spawnP(m.position.x+rand(-18,18),44,m.position.z+rand(-18,18),rand(-28,28),rand(4,18),rand(-28,28),rand(1,2),rand(12,24),0.92,0.78,0.68,{drag:1.2,grow:2});
     }else{
       /* 滑らかな弾道：真っ直ぐ上がってから弧を描いて到達する一本のベジェ曲線 */
@@ -2703,9 +2701,8 @@ function updateNuclear(dt){
       const pos=d.clone().lerp(e,u);
       const tangent=e.clone().sub(d);
       if(tangent.lengthSq()>0.001){
-        const look=new THREE.Matrix4().lookAt(pos,pos.clone().add(tangent),V3(0,1,0));
-        const q=new THREE.Quaternion().setFromRotationMatrix(look);
-        m.quaternion.slerp(q,1-Math.exp(-dt*3.2)); /* 向きも滑らかに追従 */
+        const q=new THREE.Quaternion().setFromUnitVectors(V3(0,0,-1),tangent.clone().normalize());
+        m.quaternion.slerp(q,1-Math.exp(-dt*4.5)); /* 向きも滑らかに追従 */
       }
       m.position.copy(pos);
       /* 炎のゆらぎと排煙トレイル */
