@@ -428,7 +428,7 @@
   <div class="tbtn" id="tSmoke" data-k="smoke">💨煙幕</div>
   <div class="tbtn" id="tRadar" data-k="radar">📡レーダー</div>
   <div class="tbtn" id="tRoll" data-k="roll">🌀ロール</div>
-  <div class="tbtn" id="tView" data-k="view">👁️3人称</div>
+  <div class="tbtn" id="tView" data-k="view">👁️1人称</div>
 </div>
 
 
@@ -469,7 +469,7 @@
 <div id="home" class="overlay">
   <div class="homeTop">
     <span>⚓ NAVAL AIR COMMAND</span>
-    <span class="homeVersion">v3.8 PWA</span>
+    <span class="homeVersion">v3.9 PWA</span>
   </div>
   <div class="homeLayout">
     <section class="homeLeft">
@@ -542,7 +542,7 @@
           </div>
           <div id="tabOnlineStatus" style="font-weight:1000;color:#ffe2a8;text-align:center;min-height:30px"></div>
           <button class="campClose" id="onlineTestBtn">🔧 接続テスト</button>
-          <div class="controls">繋がらない時は、両方とも最新版（v3.8）を開いて、ホストが先にルームを作って待ってね。</div>
+          <div class="controls">繋がらない時は、両方とも最新版（v3.9）を開いて、ホストが先にルームを作って待ってね。</div>
         </div>
         <div class="homePane hidden" id="homePaneSettings">
           <h2>⚙️ 設定</h2>
@@ -1226,11 +1226,12 @@ function segmentThroughSmoke(a,b){
 }
 function isDetectedByPlayer(entity){
   if(!entity||entity.dying)return false;
+  if(entity.marked||(entity.revealedUntil&&elapsed<entity.revealedUntil))return true;
   const origin=playerOrigin(),pos=entity.g.position;
   const dist=origin.distanceTo(pos);
-  if(radarActive>0)return dist<1750;
-  if(entity.type==="submarine"&&dist>620)return false;
-  if(dist>RADAR_RANGE)return false;
+  if(radarActive>0)return dist<1750*shipStats.radar;
+  if(entity.type==="submarine"&&dist>620*shipStats.radar)return false;
+  if(dist>RADAR_RANGE*0.72*shipStats.radar)return false;
   if(dist>300&&islandBlocks(origin,pos))return false;
   if(dist>330&&(pointInSmoke(pos)||segmentThroughSmoke(origin,pos)))return false;
   return true;
@@ -1305,7 +1306,7 @@ function updateTacticalSystems(dt){
     radarPulseCd-=dt;
     if(radarPulseCd<=0){
       radarPulseCd=2.6;
-      spawnRing(carrier.g.position.clone().setY(3),0x39ff88,RADAR_RANGE,2.3);
+      spawnRing(carrier.g.position.clone().setY(3),0x39ff88,RADAR_RANGE*shipStats.radar,2.3);
       sfx.radar();
     }
   }
@@ -1662,7 +1663,7 @@ const pj={g:makeJet(false),hp:100,maxHp:100,speed:0,active:false,gunCd:0,mslCd:0
 pj.g.visible=true;scene.add(pj.g);
 let wingmen=[],allyShips=[],enemies=[],enemyJets=[],bullets=[],missiles=[],shells=[],rings=[],torpedoes=[];
 let npcAirWing=false;
-let fleetCommand="guard"; /* attack / guard / rally / retreat */
+let fleetCommand="attack"; /* attack / guard / rally / retreat */
 let damageNumbers=[];
 const tmpV=V3(),tmpV2=V3(),tmpV3=V3(),tmpQ=new THREE.Quaternion();
 function forwardOf(obj,out){return (out||tmpV).set(0,0,-1).applyQuaternion(obj.quaternion);}
@@ -1839,7 +1840,7 @@ function makeCockpit(){
   return g;
 }
 const cockpit=makeCockpit();scene.add(cockpit);
-let jetThirdPerson=false;
+let jetThirdPerson=true;
 function toggleJetView(){
   jetThirdPerson=!jetThirdPerson;
   const b=$("tView");if(b)b.textContent=jetThirdPerson?"👁️1人称":"👁️3人称";
@@ -1881,7 +1882,7 @@ function updateCockpit(dt){
 /* ---------- 僚機（GOD MODEで増える） ---------- */
 const PARK_SPOTS=[[-27,80],[27,80],[-27,58],[27,58],[-27,36],[27,36],[-27,14],[27,14],[-27,-8],[27,-8],[-27,-30],[27,-30],[-27,-52],[27,-52],[-27,-74],[27,-74],[-27,-88],[27,-88]];
 function ensureWingmen(){
-  const want=clamp(Math.floor(god.aircraft)-1,0,27);
+  const want=clamp(Math.floor(god.aircraft)-1+shipStats.hangar,0,27);
   const ownCount=()=>wingmen.filter(w=>!w.commanderJet).length;
   while(ownCount()<want){
     const idx=ownCount();
@@ -2237,7 +2238,7 @@ function playerMissile(){
     if(!lockTarget){msg("ロックオン対象なし");return;}
     carrier.mslCd=1.6;playerRevealed=Math.max(playerRevealed,5);
     const from=carrier.g.localToWorld(V3(-9.5,10,-16));
-    fireMissile(from,lockTarget.ref,true,95*god.fire,false,null,"player");
+    fireMissile(from,lockTarget.ref,true,95*god.fire*shipStats.vls,false,null,"player");
   }else if(mode==="jet"){
     if(pj.mslPrep<1){msg("🚀 ミサイル発射準備中 "+Math.floor(pj.mslPrep*100)+"%");return;}
     if(!lockTarget){msg("ロックオン対象なし");return;}
@@ -2929,7 +2930,7 @@ function resetGame(){
   applyShipyard();carrier.hp=carrier.maxHp;carrier.speed=0;carrier.heading=0.5;
   carrier.g.position.set(0,0,0);carrier.g.rotation.set(0,carrier.heading,0);
   pj.hp=pj.maxHp;pj.active=false;pj.speed=0;pj.mslPrep=1;missileLock.progress=0;missileLock.ref=null;(pj.g.userData.hardpoints||[]).forEach(h=>h.visible=true);pj.ready=true;pj.arriving=false;pj.arriveDelay=0;mode="ship";npcAirWing=false;
-  fleetCommand="guard";updateCommandUI();
+  fleetCommand="attack";updateCommandUI();
   damageNumbers.forEach(d=>d.el.remove());damageNumbers=[];
   ensureWingmen();wingmen.forEach((w,i)=>{if(w.commanderJet)return;w.state="parked";w.hp=w.maxHp;w.dying=0;w.respawn=0;w.delay=0;w.needsLaunch=false;w.launchT=-1;w.g.visible=true;parkJet(w.g,i);});
   parkPlayerJet();
@@ -3021,7 +3022,7 @@ function rebuildAttachedParts(){
 function applyShipyard(){
   shipStats=shipStatsCalc();
   carrier.maxHp=shipStats.hp;rebuildAttachedParts();
-  carrier.hp=clamp(carrier.hp,0,carrier.maxHp);
+  carrier.hp=clamp(carrier.hp,0,carrier.maxHp);ensureWingmen();
   try{localStorage.setItem("carrierVoxel",JSON.stringify(buildBlocks));}catch(e){}
 }
 function renderCampaign(){
@@ -3524,7 +3525,7 @@ let launchT=0,landT=0,launchPhase=0;const landFrom=V3();let landFromQ=new THREE.
 const AIRCRAFT={
   bomber:{name:"爆撃機「重爆」",scale:2.25,speed:72,boost:96,brake:44,turn:0.62,gun:3.2,hp:220},
   fighter:{name:"戦闘機「疾風」",scale:1,speed:112,boost:185,brake:58,turn:1,gun:1,hp:100},
-  recon:{name:"偵察機「千里眼」",scale:0.78,speed:158,boost:248,brake:76,turn:1.65,gun:0.35,hp:70},
+  recon:{name:"偵察機「千里眼」",scale:0.78,speed:192,boost:312,brake:84,turn:1.85,gun:0.35,hp:70},
 };
 let aircraftType="fighter",markedEnemy=null;
 function applyAircraft(type){
@@ -3771,13 +3772,13 @@ function setFleetCommand(cmd,announce=true){
 }
 function landAssist(){
   if(mode!=="jet")return;
-  mode="landing";landT=0;landFrom.copy(pj.g.position);landFromQ.copy(pj.g.quaternion);
+  mode="landing";landT=0;landPhase=0;landFrom.copy(pj.g.position);landFromQ.copy(pj.g.quaternion);
   const dist=pj.g.position.distanceTo(carrier.g.position);
   landDur=clamp(3.2+dist/260,3.2,9);
   banner("🤖 自動操縦で母艦へ帰還中",2400);
   msg("自動操縦ON。滑らかに着艦します");updateGuide();updateTouchLabels();
 }
-let landDur=4;
+let landDur=4,landPhase=null;
 function updateLaunchLand(dt){
   if(mode==="launch"){
     launchT+=dt;const k=clamp(launchT/1.95,0,1);
@@ -3802,20 +3803,40 @@ function updateLaunchLand(dt){
       msg("操縦開始！ NPC僚機がカタパルトから続く");updateGuide();
     }
   }else if(mode==="landing"){
-    landT+=dt;const k=clamp(landT/landDur,0,1),ease=k*k*(3-2*k);
-    const approach=carrier.g.localToWorld(V3(-14,carrier.g.userData.deckY+46,430));
-    const deck=carrier.g.localToWorld(V3(-14,carrier.g.userData.deckY+1.6,64));
-    /* 3次ベジェで滑らかに：現在地→高空の進入点→甲板 */
-    const p0=landFrom,p1=landFrom.clone().lerp(approach,0.45).add(V3(0,60,0)),p2=approach,p3=deck;
-    const u=1-ease;
-    tmpV.set(0,0,0)
-      .addScaledVector(p0,u*u*u).addScaledVector(p1,3*u*u*ease)
-      .addScaledVector(p2,3*u*ease*ease).addScaledVector(p3,ease*ease*ease);
-    pj.g.position.copy(tmpV);
-    tmpQ.setFromEuler(new THREE.Euler(0,carrier.heading,0,"YXZ"));
-    pj.g.quaternion.slerpQuaternions(landFromQ,tmpQ,ease);
-    pj.speed=lerp(pj.speed,18,dt*1.6);
-    if(k>=1){
+    /* 人間らしい自動操縦：常に前進しながら旋回して進入ルートに乗る */
+    landT+=dt;
+    const deckY=carrier.g.userData.deckY;
+    const gate=carrier.g.localToWorld(V3(-14,deckY+70,620));   /* 後方上空の進入ゲート */
+    const final=carrier.g.localToWorld(V3(-14,deckY+22,300));  /* 最終進入 */
+    const deck=carrier.g.localToWorld(V3(-14,deckY+1.6,64));
+    const p=pj.g.position;
+    if(landPhase===undefined||landPhase===null)landPhase=0;
+    let target=landPhase===0?gate:landPhase===1?final:deck;
+    const distT=Math.hypot(target.x-p.x,target.z-p.z);
+    if(landPhase===0&&distT<170)landPhase=1;
+    else if(landPhase===1&&distT<130)landPhase=2;
+    target=landPhase===0?gate:landPhase===1?final:deck;
+    const desiredHeading=yawTo(p,target);
+    let dh=(desiredHeading-pj.heading)%(Math.PI*2);
+    if(dh>Math.PI)dh-=Math.PI*2;if(dh<-Math.PI)dh+=Math.PI*2;
+    const turnRate=landPhase===2?0.55:0.95;
+    pj.heading+=clamp(dh,-turnRate*dt,turnRate*dt);
+    pj.bank=lerp(pj.bank,clamp(dh*1.4,-1.05,1.05),dt*3.2);
+    const desiredPitch=clamp(Math.atan2(target.y-p.y,Math.max(60,distT)),-0.42,0.42);
+    pj.loopAngle=lerp(pj.loopAngle||0,desiredPitch,dt*2.4);
+    pj.pitch=pj.loopAngle;
+    const targetSpeed=landPhase===0?118:landPhase===1?82:46;
+    pj.speed=lerp(pj.speed,targetSpeed,dt*0.9);
+    pj.g.quaternion.setFromEuler(new THREE.Euler(pj.loopAngle,pj.heading,pj.bank,"YXZ"));
+    forwardOf(pj.g,tmpV);
+    p.addScaledVector(tmpV,pj.speed*dt);
+    if(p.y<deckY+1.2&&landPhase===2)p.y=deckY+1.2;
+    showLaunchHud("🤖 AUTOPILOT RETURN",
+      landPhase===0?"進入ゲートへ旋回中":landPhase===1?"最終進入":"着艦",
+      landPhase===0?0.3:landPhase===1?0.65:0.9);
+    const deckDist=Math.hypot(deck.x-p.x,deck.z-p.z);
+    if(landPhase===2&&(deckDist<42||landT>26)){
+      hideLaunchHud();landPhase=null;
       mode="ship";pj.active=false;pj.hp=pj.maxHp;pj.mslCd=0;pj.mslPrep=1;missileLock.progress=0;(pj.g.userData.hardpoints||[]).forEach(h=>h.visible=true);pj.ready=true;pj.arriving=false;parkPlayerJet();
       wingmen.forEach(w=>{if(!w.commanderJet&&w.state!=="down"&&w.state!=="arriving")w.state=npcAirWing?"combat":"parked";});
       banner("🛬 着艦成功！ 補給完了",1800);sfx.splash();
@@ -3882,7 +3903,7 @@ function updateCarrier(dt){
     carrier.aaCd=0.14;
     const from=ud.aas[Math.floor(rand(0,4))].getWorldPosition(V3());from.y+=3;
     tmpV.copy(nearestJet.g.position).add(V3(rand(-7,7),rand(-4,4),rand(-7,7))).sub(from).normalize();
-    fireTracer(from,tmpV,true,3.4*god.fire,720,"player");
+    fireTracer(from,tmpV,true,3.4*god.fire*shipStats.aa,720,"player");
     if(Math.random()<0.4)sfx.aa();
   }
   /* 航跡 */
@@ -3924,6 +3945,9 @@ function reconMark(){
 }
 function updatePlayerJet(dt){
   bombCd-=dt;
+  if(aircraftType==="recon"&&mode==="jet"){
+    for(const e of enemies){if(!e.dying&&e.g.position.distanceTo(pj.g.position)<980)e.revealedUntil=elapsed+6;}
+  }
   if(markedEnemy&&!markedEnemy.dying&&Math.random()<dt*1.4)
     spawnRing(markedEnemy.g.position.clone().setY(8),0x39ff88,110,1.6);
   if(mode==="ship"||mode==="home"||mode==="over"){
@@ -4233,9 +4257,10 @@ function chooseAllyTarget(a,maxDist){
     if(e.dying)continue;
     const d=a.g.position.distanceTo(e.g.position);
     if(d>maxDist)continue;
-    if(radarActive<=0&&d>330&&(islandBlocks(a.g.position,e.g.position)||pointInSmoke(e.g.position)||segmentThroughSmoke(a.g.position,e.g.position)))continue;
-    if(e.type==="submarine"&&radarActive<=0&&d>620)continue;
-    let bonus=0;
+    const revealed=e.marked||(e.revealedUntil&&elapsed<e.revealedUntil);
+    if(!revealed&&radarActive<=0&&d>330&&(islandBlocks(a.g.position,e.g.position)||pointInSmoke(e.g.position)||segmentThroughSmoke(a.g.position,e.g.position)))continue;
+    if(!revealed&&e.type==="submarine"&&radarActive<=0&&d>620)continue;
+    let bonus=(e.marked?900:0);
     if(a.type==="battleship"&&(e.type==="battleship"||e.type==="carrier"))bonus=420;
     if(a.type==="missileCruiser"&&(e.type==="carrier"||e.type==="battleship"||e.type==="missileCruiser"))bonus=360;
     if((a.type==="destroyer"||a.type==="submarine")&&e.type==="submarine")bonus=180;
@@ -5123,7 +5148,7 @@ function updateHUD(dt){
   mm.strokeStyle="rgba(140,200,255,0.35)";mm.lineWidth=1;
   for(const r of[24,48,72]){mm.beginPath();mm.arc(C,C,r,0,Math.PI*2);mm.stroke();}
   mm.strokeStyle=radarActive>0?"rgba(57,255,136,0.95)":"rgba(57,255,136,0.42)";
-  mm.beginPath();mm.arc(C,C,RADAR_RANGE*scale,0,Math.PI*2);mm.stroke();
+  mm.beginPath();mm.arc(C,C,Math.min(C-2,RADAR_RANGE*shipStats.radar*scale),0,Math.PI*2);mm.stroke();
   const sweepA=elapsed*1.9;
   mm.save();mm.translate(C,C);mm.rotate(sweepA);
   const grad=mm.createLinearGradient(0,0,C,0);
