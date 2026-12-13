@@ -205,6 +205,7 @@
   #tNpc.recommend{background:rgba(255,150,30,.9);border-color:#ffd23c;box-shadow:0 0 24px rgba(255,190,50,.95);animation:advicePulse .55s infinite alternate}
   #tSmoke{right:186px;bottom:248px;background:rgba(90,100,115,.62);font-size:12px}
   #tRadar{right:104px;bottom:226px;background:rgba(0,90,55,.62);font-size:12px}
+  #tRoll{right:186px;bottom:324px;background:rgba(90,40,160,.62);font-size:12px}
   #tBoost.on{background:rgba(255,150,30,.88);border-color:#ffd23c;box-shadow:0 0 24px rgba(255,170,40,.95)}
   .lockBtn.ready{border-color:#39ff88;box-shadow:0 0 12px rgba(0,255,120,.55)}
   .lockBtn.cooling{opacity:.55}
@@ -425,12 +426,13 @@
   <div class="tbtn" id="tNpc" data-k="npc">🤖NPC発進</div>
   <div class="tbtn" id="tSmoke" data-k="smoke">💨煙幕</div>
   <div class="tbtn" id="tRadar" data-k="radar">📡レーダー</div>
+  <div class="tbtn" id="tRoll" data-k="roll">🌀ロール</div>
 </div>
 
 <div id="home" class="overlay">
   <div class="homeTop">
     <span>⚓ NAVAL AIR COMMAND</span>
-    <span class="homeVersion">v3.6.3 PWA</span>
+    <span class="homeVersion">v3.7 PWA</span>
   </div>
   <div class="homeLayout">
     <section class="homeLeft">
@@ -503,7 +505,7 @@
           </div>
           <div id="tabOnlineStatus" style="font-weight:1000;color:#ffe2a8;text-align:center;min-height:30px"></div>
           <button class="campClose" id="onlineTestBtn">🔧 接続テスト</button>
-          <div class="controls">繋がらない時は、両方とも最新版（v3.6.3）を開いて、ホストが先にルームを作って待ってね。</div>
+          <div class="controls">繋がらない時は、両方とも最新版（v3.7）を開いて、ホストが先にルームを作って待ってね。</div>
         </div>
         <div class="homePane hidden" id="homePaneSettings">
           <h2>⚙️ 設定</h2>
@@ -3841,20 +3843,32 @@ function updatePlayerJet(dt){
   if(mode!=="jet")return;
   const pitchIn=steerAxisY();
   const yawIn=steerAxisX();
-  pj.pitch=clamp(pj.pitch+pitchIn*1.22*dt,-1.15,1.15);
-  if(Math.abs(pitchIn)<0.05)pj.pitch=lerp(pj.pitch,0,dt*0.55);
+  /* 宙返り：上（または下）に入れ続けると360度回る */
+  pj.loopAngle=(pj.loopAngle||0)+pitchIn*1.55*dt;
+  if(Math.abs(pitchIn)<0.05){
+    const nearest=Math.round(pj.loopAngle/(Math.PI*2))*Math.PI*2;
+    pj.loopAngle=lerp(pj.loopAngle,nearest,dt*1.6);
+    if(Math.abs(pj.loopAngle-nearest)<0.02)pj.loopAngle=nearest;
+  }
+  pj.pitch=Math.sin(pj.loopAngle)*1.15;
   pj.heading+=yawIn*1.28*dt;
+  /* バレルロール：Q/Eキー or ロールボタン */
+  if((keys.KeyQ||keys.KeyE||touchKeys.roll)&&!(pj.rollT>0)){
+    pj.rollT=0.85;pj.rollDir=keys.KeyQ?-1:1;msg("🌀 バレルロール！");sfx.jetGun&&sfx.jetGun();
+  }
+  let rollAngle=0;
+  if(pj.rollT>0){pj.rollT-=dt;rollAngle=pj.rollDir*(1-Math.max(0,pj.rollT)/0.85)*Math.PI*2;}
   pj.bank=lerp(pj.bank,yawIn*1.05,dt*5.2);
   let targetSpeed=input("boost")?185:input("brake")?58:112;
   targetSpeed*=Math.min(god.speed,6);
   pj.speed=lerp(pj.speed,targetSpeed,dt*(input("boost")?0.85:0.55));
-  pj.g.quaternion.setFromEuler(new THREE.Euler(pj.pitch,pj.heading,pj.bank,"YXZ"));
+  pj.g.quaternion.setFromEuler(new THREE.Euler(pj.loopAngle||0,pj.heading,pj.bank+rollAngle,"YXZ"));
   forwardOf(pj.g,tmpV);
   pj.g.position.addScaledVector(tmpV,pj.speed*dt);
   const p=pj.g.position;
   if(p.y<7){p.y=7;if(pj.pitch<0.12)pj.pitch=0.12;
     splashFX(p,0.7);damagePlayerJet(6*dt*8);msg("海面に接触！ 上昇せよ");}
-  if(p.y>680){p.y=680;pj.pitch=Math.min(pj.pitch,0);}
+  if(p.y>900){p.y=900;}
   if(Math.hypot(p.x,p.z)>WORLD_R+260){
     pj.heading=angleLerp(pj.heading,yawTo(p,carrier.g.position),dt*0.8);
     msg("作戦海域外！ 空母へ戻れ");
