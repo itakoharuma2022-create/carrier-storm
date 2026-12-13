@@ -429,7 +429,7 @@
 <div id="home" class="overlay">
   <div class="homeTop">
     <span>⚓ NAVAL AIR COMMAND</span>
-    <span class="homeVersion">v3.5 PWA</span>
+    <span class="homeVersion">v3.6.1 PWA</span>
   </div>
   <div class="homeLayout">
     <section class="homeLeft">
@@ -458,6 +458,7 @@
           <button class="homeTab sel" data-home-pane="mission">作戦</button>
           <button class="homeTab" data-home-pane="how">操作</button>
           <button class="homeTab" data-home-pane="settings">設定</button>
+          <button class="homeTab" data-home-pane="online">🌐 オンライン</button>
         </div>
         <div class="homePane" id="homePaneMission">
           <h2>🎯 作戦概要</h2>
@@ -483,6 +484,25 @@
             💨 <b>Y</b> 煙幕　📡 <b>B</b> レーダー　加速ボタンは押すたびON/OFF切替<br>
             🕹️ タッチは左画面のどこでもスティックが出ます。
           </div>
+        </div>
+
+        <div class="homePane hidden" id="homePaneOnline">
+          <h2>🌐 オンライン対戦</h2>
+          <div class="controls">
+            <b>遊び方</b><br>
+            1. ホストが「ルームを作る」を押す<br>
+            2. 表示された6桁コードを友達に教える<br>
+            3. 友達がコードを入れて「参加する」<br>
+            4. 自動で対戦開始。相手の空母を撃沈したら勝ち！
+          </div>
+          <button class="campClose" id="tabHostBtn">🏠 ルームを作る</button>
+          <div style="text-align:center;margin:10px">
+            <input id="tabCodeInput" inputmode="numeric" maxlength="6" placeholder="6桁コード" style="font-size:24px;padding:12px;border-radius:14px;text-align:center;width:190px">
+            <button class="campClose" id="tabJoinBtn" style="display:inline-block;margin:8px">⚔️ 参加する</button>
+          </div>
+          <div id="tabOnlineStatus" style="font-weight:1000;color:#ffe2a8;text-align:center;min-height:30px"></div>
+          <button class="campClose" id="onlineTestBtn">🔧 接続テスト</button>
+          <div class="controls">繋がらない時は、両方とも最新版（v3.6.1）を開いて、ホストが先にルームを作って待ってね。</div>
         </div>
         <div class="homePane hidden" id="homePaneSettings">
           <h2>⚙️ 設定</h2>
@@ -512,7 +532,13 @@
 </div>
 <div id="shipyardScreen" class="hidden">
   <div class="campTitle">🛠️ 造船所</div>
-  <div class="campSub">マイクラ式！ ブロックを選んで母艦の上に自由に積み上げよう。性能も変わる！</div>
+  <div class="campSub">マイクラ式！ ハゲの母艦にブロックを積んで自分好みの艦にしよう</div>
+  <div style="text-align:center;font-weight:1000;color:#ffe2a8;line-height:1.8">① ブロックを選ぶ　→　② 高さ（段）を選ぶ　→　③ 母艦のマスをタップで設置<br><span style="color:#bcd7ff">「空き」ブロックで壊せる／下にブロックがないと上には積めない</span></div>
+  <div class="layerRow">
+    <button class="partBtn" id="presetAttack">⚔️ 攻撃型プリセット</button>
+    <button class="partBtn" id="presetDefense">🛡️ 防御型プリセット</button>
+    <button class="partBtn" id="presetClear">🧹 全部消す</button>
+  </div>
   <div class="layerRow" id="layerRow"></div>
   <div class="partPalette" id="partPalette"></div>
   <div class="hullWrap"><div class="hullLabel">🚢 ハゲの母艦にパーツをくっつけていこう！</div><div class="hullShape"><div class="voxelGrid" id="deckGrid"></div></div></div>
@@ -560,7 +586,7 @@
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 <script>
 "use strict";
 /* ============================================================
@@ -3076,36 +3102,107 @@ function updateWeather(dt){
 }
 /* ---------- オンライン対戦（PeerJS・ルームコード） ---------- */
 const online={peer:null,conn:null,code:null,opponent:null,oppHp:2200,sendT:0,active:false};
-function onlineStatus(t){const el=$("onlineStatus");if(el)el.textContent=t;}
+function onlineStatus(t){const el=$("onlineStatus");if(el)el.textContent=t;const el2=$("tabOnlineStatus");if(el2)el2.textContent=t;}
 function ensureOpponent(){
   if(online.opponent)return online.opponent;
   const g=makeCarrier();g.visible=false;scene.add(g);online.opponent=g;return g;
 }
-function setupOnlineConn(conn){
-  online.conn=conn;
-  conn.on("open",()=>{online.active=true;onlineStatus("✅ 接続完了！ 対戦開始");ensureOpponent().visible=true;startGame();banner("🌐 オンライン対戦 開始！",3000);});
+const ONLINE_ICE={config:{iceServers:[
+  {urls:"stun:stun.l.google.com:19302"},
+  {urls:"stun:stun1.l.google.com:19302"},
+  {urls:"stun:stun2.l.google.com:19302"},
+]}};
+function onlineLog(t){onlineStatus(t);console.log("[online]",t);}
+function beginOnlineBattle(isHost){
+  online.active=true;
+  $("onlineScreen").classList.add("hidden");
+  ensureOpponent().visible=true;
+  startGame();
+  /* 向かい合って開始 */
+  carrier.g.position.set(isHost?-650:650,0,0);
+  carrier.heading=isHost?Math.PI/2:-Math.PI/2;
+  carrier.g.rotation.y=carrier.heading;
+  banner("🌐 オンライン対戦 開始！ 相手の空母を撃沈せよ",3600);
+  msg("相手は正面650m先。主砲・ミサイル・ICBMで攻撃！");
+}
+function setupOnlineConn(conn,isHost){
+  online.conn=conn;online.isHost=isHost;
+  conn.on("open",()=>{
+    onlineLog("✅ 接続完了！ 開始合図を待っています…");
+    conn.send({type:"hello",name:"板子"});
+    if(isHost)setTimeout(()=>{conn.send({type:"start"});beginOnlineBattle(true);},600);
+  });
   conn.on("data",d=>{
     if(!d)return;
-    if(d.type==="state"&&online.opponent){
+    if(d.type==="hello")onlineLog("✅ 相手と接続しました");
+    else if(d.type==="start"&&!online.active)beginOnlineBattle(false);
+    else if(d.type==="state"&&online.opponent){
+      online.opponent.visible=true;
       online.opponent.position.set(d.x,0,d.z);online.opponent.rotation.y=d.h;online.oppHp=d.hp;
+      online.lastSeen=performance.now();
     }else if(d.type==="hit"){damageCarrier(d.dmg);msg("🌐 相手の攻撃が命中！");}
     else if(d.type==="icbm"){banner("☢️ 相手がICBM発射！",2600);sfx.icbmAlarmPure();}
+    else if(d.type==="ping")conn.send({type:"pong",t:d.t});
+    else if(d.type==="pong")online.ping=Math.round(performance.now()-d.t);
   });
-  conn.on("close",()=>{online.active=false;onlineStatus("切断されました");if(online.opponent)online.opponent.visible=false;});
+  conn.on("close",()=>{online.active=false;onlineLog("切断されました。もう一度ルームを作り直してね");if(online.opponent)online.opponent.visible=false;});
+  conn.on("error",e=>onlineLog("通信エラー："+e.type+"（再試行してね）"));
+}
+
+function ensurePeerJS(cb){
+  if(typeof Peer!=="undefined"){cb(true);return;}
+  const urls=[
+    "https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js",
+    "https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js",
+    "https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js",
+  ];
+  let i=0;
+  const tryNext=()=>{
+    if(typeof Peer!=="undefined"){cb(true);return;}
+    if(i>=urls.length){cb(false);return;}
+    const sc=document.createElement("script");sc.src=urls[i++];
+    sc.onload=()=>cb(typeof Peer!=="undefined");
+    sc.onerror=tryNext;
+    document.head.appendChild(sc);
+  };
+  tryNext();
+}
+function onlineConnectionTest(){
+  onlineLog("🔧 テスト中…通信ライブラリを確認しています");
+  ensurePeerJS(ok=>{
+    if(!ok){onlineLog("❌ ライブラリが読み込めません。ネット接続を確認してね");return;}
+    const testPeer=new Peer(ONLINE_ICE);
+    const timer=setTimeout(()=>{onlineLog("❌ サーバーに繋がりません。Wi-Fiを変えて再試行してね");testPeer.destroy();},9000);
+    testPeer.on("open",id=>{clearTimeout(timer);onlineLog("✅ 接続OK！ オンライン対戦できます");testPeer.destroy();});
+    testPeer.on("error",e=>{clearTimeout(timer);onlineLog("❌ エラー："+e.type);});
+  });
 }
 function hostOnline(){
-  if(typeof Peer==="undefined"){onlineStatus("PeerJS読み込み中…少し待って再試行");return;}
+  if(typeof Peer==="undefined"){onlineLog("通信ライブラリ読み込み中…");ensurePeerJS(ok=>ok?hostOnline():onlineLog("❌ 読み込み失敗。ネット接続を確認してね"));return;}
+  if(online.peer)online.peer.destroy();
   online.code=String(Math.floor(100000+Math.random()*900000));
-  online.peer=new Peer("carrier-storm-"+online.code);
-  online.peer.on("open",()=>onlineStatus("ルームコード："+online.code+"（友達に教えてね）"));
-  online.peer.on("connection",setupOnlineConn);
-  online.peer.on("error",e=>onlineStatus("エラー："+e.type));
+  onlineLog("ルーム作成中…");
+  online.peer=new Peer("carrier-storm-v2-"+online.code,ONLINE_ICE);
+  online.peer.on("open",()=>onlineLog("🏠 ルームコード："+online.code+"　友達にこの6桁を教えて、参加を待ってね"));
+  online.peer.on("connection",conn=>{onlineLog("👤 友達が参加しました！");setupOnlineConn(conn,true);});
+  online.peer.on("error",e=>{
+    if(e.type==="unavailable-id")hostOnline();
+    else onlineLog("エラー："+e.type+"（もう一度押してね）");
+  });
 }
 function joinOnline(code){
-  if(typeof Peer==="undefined"){onlineStatus("PeerJS読み込み中…少し待って再試行");return;}
-  online.peer=new Peer();
-  online.peer.on("open",()=>{onlineStatus("接続中…");setupOnlineConn(online.peer.connect("carrier-storm-"+code));});
-  online.peer.on("error",e=>onlineStatus("エラー："+e.type));
+  code=(code||"").replace(/\D/g,"");
+  if(code.length!==6){onlineLog("6桁のコードを入力してね");return;}
+  if(typeof Peer==="undefined"){onlineLog("通信ライブラリ読み込み中…");ensurePeerJS(ok=>ok?joinOnline(code):onlineLog("❌ 読み込み失敗。ネット接続を確認してね"));return;}
+  if(online.peer)online.peer.destroy();
+  onlineLog("接続中…（コード "+code+"）");
+  online.peer=new Peer(ONLINE_ICE);
+  online.peer.on("open",()=>{
+    const conn=online.peer.connect("carrier-storm-v2-"+code,{reliable:true});
+    setupOnlineConn(conn,false);
+    setTimeout(()=>{if(!online.active)onlineLog("まだ繋がりません。コードが合っているか、ホストが待機中か確認してね");},9000);
+  });
+  online.peer.on("error",e=>onlineLog("エラー："+e.type+"（コードを確認して再試行）"));
 }
 function updateOnline(dt){
   if(!online.active||!online.conn||!online.conn.open)return;
@@ -3113,6 +3210,7 @@ function updateOnline(dt){
   if(online.sendT<=0){
     online.sendT=0.12;
     online.conn.send({type:"state",x:carrier.g.position.x,z:carrier.g.position.z,h:carrier.heading,hp:carrier.hp});
+    if(Math.random()<0.08)online.conn.send({type:"ping",t:performance.now()});
   }
 }
 
@@ -5068,6 +5166,7 @@ function showHomePane(name){
   $("homePaneMission").classList.toggle("hidden",name!=="mission");
   $("homePaneHow").classList.toggle("hidden",name!=="how");
   $("homePaneSettings").classList.toggle("hidden",name!=="settings");
+  $("homePaneOnline").classList.toggle("hidden",name!=="online");
 }
 document.querySelectorAll(".homeTab").forEach(b=>b.addEventListener("click",()=>{
   initAudio();sfx.command();showHomePane(b.dataset.homePane);
@@ -5077,12 +5176,18 @@ $("homeHowBtn").addEventListener("click",()=>{initAudio();sfx.command();showHome
 $("homeSettingsBtn").addEventListener("click",()=>{initAudio();sfx.command();showHomePane("settings");});
 $("shipyardBtn").addEventListener("click",()=>{renderShipyard();$("shipyardScreen").classList.remove("hidden");});
 $("shipyardClose").addEventListener("click",()=>{applyShipyard();$("shipyardScreen").classList.add("hidden");});
+$("presetAttack").addEventListener("click",()=>{buildBlocks=[];for(let x=1;x<5;x++){buildBlocks.push({x,z:2,y:0,type:"turret"});buildBlocks.push({x,z:7,y:0,type:"vls"});}buildBlocks.push({x:2,z:4,y:0,type:"icbm"},{x:3,z:4,y:0,type:"icbm"},{x:2,z:5,y:0,type:"engine"},{x:3,z:5,y:0,type:"engine"});applyShipyard();renderShipyard();});
+$("presetDefense").addEventListener("click",()=>{buildBlocks=[];for(let x=0;x<6;x++){buildBlocks.push({x,z:1,y:0,type:"armor"});buildBlocks.push({x,z:8,y:0,type:"armor"});}buildBlocks.push({x:1,z:4,y:0,type:"aa"},{x:4,z:4,y:0,type:"aa"},{x:2,z:5,y:0,type:"radar"},{x:3,z:5,y:0,type:"hangar"});applyShipyard();renderShipyard();});
+$("presetClear").addEventListener("click",()=>{buildBlocks=[];applyShipyard();renderShipyard();});
 $("campaignBtn").addEventListener("click",()=>{renderCampaign();$("campaignScreen").classList.remove("hidden");});
 $("campaignClose").addEventListener("click",()=>$("campaignScreen").classList.add("hidden"));
 $("onlineBtn").addEventListener("click",()=>$("onlineScreen").classList.remove("hidden"));
 $("onlineClose").addEventListener("click",()=>$("onlineScreen").classList.add("hidden"));
 $("onlineHostBtn").addEventListener("click",hostOnline);
 $("onlineJoinBtn").addEventListener("click",()=>joinOnline($("onlineCodeInput").value.trim()));
+$("tabHostBtn").addEventListener("click",hostOnline);
+$("tabJoinBtn").addEventListener("click",()=>joinOnline($("tabCodeInput").value.trim()));
+$("onlineTestBtn").addEventListener("click",onlineConnectionTest);
 $("pauseTouchBtn").addEventListener("click",togglePause);
 $("pauseResumeBtn").addEventListener("click",closePause);
 $("pauseRestartBtn").addEventListener("click",()=>{closePause();startGame();});
