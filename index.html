@@ -299,6 +299,20 @@
   .pauseBtn.main{background:#ffb03c;color:#231400}
   .pauseBtn.danger{background:rgba(255,59,48,.28)}
   #pauseTouchBtn{position:fixed;top:12px;right:12px;z-index:46;width:52px;height:52px;border-radius:16px;border:2px solid rgba(255,255,255,.35);background:rgba(8,18,40,.72);color:#fff;font-size:24px;font-weight:1000}
+
+  .hullWrap{position:relative;max-width:820px;margin:8px auto;background:linear-gradient(180deg,#0a2c52,#061a36);border-radius:24px;padding:18px 14px;border:2px solid rgba(255,255,255,.22)}
+  .hullShape{position:relative;margin:0 auto;width:min(720px,94%);height:300px;background:linear-gradient(90deg,#3a4350,#59636e 45%,#454f5a);clip-path:polygon(6% 18%,88% 4%,100% 50%,88% 96%,6% 82%,0 50%);box-shadow:inset 0 0 60px rgba(0,0,0,.5)}
+  .hullShape:before{content:"";position:absolute;inset:14px 30px;border:3px dashed rgba(255,255,255,.35);border-radius:40px}
+  .hullLabel{text-align:center;font-weight:1000;color:#ffe2a8;margin-bottom:8px}
+  .deckGrid.onHull{position:absolute;inset:34px 64px;margin:0;max-width:none}
+  .deckGrid.onHull .slot{min-height:0;background:rgba(10,24,48,.42);border-style:dashed;font-size:15px}
+  .deckGrid.onHull .slot.filled{background:linear-gradient(160deg,rgba(255,176,60,.88),rgba(255,106,44,.88));border:2px solid #ffe2a8;color:#231400;box-shadow:0 8px 22px rgba(0,0,0,.45)}
+  .deckGrid.onHull .slot.filled small{color:#4a2a00}
+
+  .voxelGrid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;position:absolute;inset:26px 74px}
+  .voxelCell{border-radius:10px;border:2px dashed rgba(255,255,255,.35);background:rgba(10,24,48,.35);color:#fff;font-size:21px;cursor:pointer;min-height:0}
+  .voxelCell.filled{border:2px solid rgba(255,255,255,.85);box-shadow:0 6px 16px rgba(0,0,0,.45),inset 0 -8px 0 rgba(0,0,0,.25)}
+  .layerRow{display:flex;gap:9px;justify-content:center;margin:10px}
 </style>
 </head>
 <body>
@@ -415,7 +429,7 @@
 <div id="home" class="overlay">
   <div class="homeTop">
     <span>⚓ NAVAL AIR COMMAND</span>
-    <span class="homeVersion">v3.3 PWA</span>
+    <span class="homeVersion">v3.5 PWA</span>
   </div>
   <div class="homeLayout">
     <section class="homeLeft">
@@ -498,9 +512,10 @@
 </div>
 <div id="shipyardScreen" class="hidden">
   <div class="campTitle">🛠️ 造船所</div>
-  <div class="campSub">パーツを選んで甲板スロットをタップ。配置で性能が変わる！</div>
+  <div class="campSub">マイクラ式！ ブロックを選んで母艦の上に自由に積み上げよう。性能も変わる！</div>
+  <div class="layerRow" id="layerRow"></div>
   <div class="partPalette" id="partPalette"></div>
-  <div class="deckGrid" id="deckGrid"></div>
+  <div class="hullWrap"><div class="hullLabel">🚢 ハゲの母艦にパーツをくっつけていこう！</div><div class="hullShape"><div class="voxelGrid" id="deckGrid"></div></div></div>
   <div class="shipStats" id="shipStats"></div>
   <button class="campClose" id="shipyardClose">この艦で決定</button>
 </div>
@@ -2874,8 +2889,16 @@ const PARTS=[
 let shipSlots=Array(12).fill("empty");
 try{const a=JSON.parse(localStorage.getItem("carrierShipyard")||"null");if(Array.isArray(a)&&a.length===12)shipSlots=a;}catch(e){}
 let selectedPart="turret";
-function shipPartCount(id){return shipSlots.filter(x=>x===id).length;}
-function shipCost(){return shipSlots.reduce((sum,id)=>sum+(PARTS.find(p=>p.id===id)||PARTS[0]).cost,0);}
+
+/* マイクラ式ボクセル造船 */
+let buildBlocks=[];
+try{const a=JSON.parse(localStorage.getItem("carrierVoxel")||"null");if(Array.isArray(a))buildBlocks=a;}catch(e){}
+let buildLayer=0;
+const BLOCK_COLORS={turret:"#c93a3a",aa:"#2a7ab0",vls:"#7a45c9",radar:"#2ab07a",armor:"#7a8592",engine:"#ff8c3d",icbm:"#ff3b30",hangar:"#3a9cd4",empty:"transparent"};
+function voxelCount(id){return buildBlocks.filter(b=>b.type===id).length;}
+function voxelCost(){return buildBlocks.reduce((sum,b)=>sum+(PARTS.find(p=>p.id===b.type)||PARTS[0]).cost,0);}
+function shipPartCount(id){return voxelCount(id);}
+function shipCost(){return voxelCost();}
 function shipStatsCalc(){
   return {
     gun:1+shipPartCount("turret")*0.18,
@@ -2889,11 +2912,38 @@ function shipStatsCalc(){
   };
 }
 let shipStats=shipStatsCalc();
+
+let attachedParts=null;
+function rebuildAttachedParts(){
+  if(attachedParts)carrier.g.remove(attachedParts);
+  attachedParts=new THREE.Group();
+  const colors={turret:0xc93a3a,aa:0x2a7ab0,vls:0x7a45c9,radar:0x2ab07a,armor:0x7a8592,engine:0xff8c3d,icbm:0xff3b30,hangar:0x3a9cd4};
+  for(const b of buildBlocks){
+    const mat=new THREE.MeshStandardMaterial({color:colors[b.type]||0x888888,roughness:.5,metalness:.3});
+    const cube=new THREE.Mesh(new THREE.BoxGeometry(8.6,7,8.6),mat);
+    cube.position.set((b.x-2.5)*9.4,11+b.y*7.2,(b.z-4.5)*15);
+    attachedParts.add(cube);
+    const top=new THREE.Mesh(new THREE.BoxGeometry(9.2,1.1,9.2),
+      new THREE.MeshStandardMaterial({color:0xffffff,roughness:.4,transparent:true,opacity:.28}));
+    top.position.copy(cube.position);top.position.y+=3.9;attachedParts.add(top);
+    if(b.type==="turret"||b.type==="aa"){
+      for(const dx of [-1.8,1.8]){const barrel=new THREE.Mesh(new THREE.CylinderGeometry(0.45,0.45,12,8),mat);
+        barrel.rotation.x=Math.PI/2-0.3;barrel.position.set(cube.position.x+dx,cube.position.y+2.6,cube.position.z-6);attachedParts.add(barrel);}
+    }else if(b.type==="radar"){
+      const dish=new THREE.Mesh(new THREE.CylinderGeometry(4.4,4.4,0.6,18),mat);
+      dish.rotation.x=Math.PI/2.6;dish.position.set(cube.position.x,cube.position.y+6.4,cube.position.z);attachedParts.add(dish);
+    }else if(b.type==="icbm"||b.type==="vls"){
+      const tube=new THREE.Mesh(new THREE.CylinderGeometry(1.7,1.7,9,12),mat);
+      tube.position.set(cube.position.x,cube.position.y+6,cube.position.z);attachedParts.add(tube);
+    }
+  }
+  carrier.g.add(attachedParts);
+}
 function applyShipyard(){
   shipStats=shipStatsCalc();
-  carrier.maxHp=shipStats.hp;
+  carrier.maxHp=shipStats.hp;rebuildAttachedParts();
   carrier.hp=clamp(carrier.hp,0,carrier.maxHp);
-  try{localStorage.setItem("carrierShipyard",JSON.stringify(shipSlots));}catch(e){}
+  try{localStorage.setItem("carrierVoxel",JSON.stringify(buildBlocks));}catch(e){}
 }
 function renderCampaign(){
   const grid=$("regionGrid");grid.innerHTML="";
@@ -2916,20 +2966,45 @@ function renderShipyard(){
     b.onclick=()=>{selectedPart=p.id;renderShipyard();};
     pal.appendChild(b);
   });
+  const layerRow=$("layerRow");layerRow.innerHTML="";
+  for(let y=0;y<4;y++){
+    const b=document.createElement("button");b.className="partBtn"+(buildLayer===y?" sel":"");
+    b.textContent="高さ "+(y+1)+"段目";
+    b.onclick=()=>{buildLayer=y;renderShipyard();};
+    layerRow.appendChild(b);
+  }
   const grid=$("deckGrid");grid.innerHTML="";
-  shipSlots.forEach((id,i)=>{
-    const p=PARTS.find(x=>x.id===id)||PARTS[0];
-    const b=document.createElement("button");b.className="slot";
-    b.innerHTML=p.icon+" "+p.name+"<small>"+p.desc+"</small>";
+  for(let z=0;z<10;z++)for(let x=0;x<6;x++){
+    const here=buildBlocks.filter(b=>b.x===x&&b.z===z);
+    const top=here.length?here.reduce((a,b)=>a.y>b.y?a:b):null;
+    const atLayer=here.find(b=>b.y===buildLayer);
+    const b=document.createElement("button");b.className="voxelCell"+(atLayer?" filled":"");
+    const part=atLayer?PARTS.find(p=>p.id===atLayer.type):null;
+    b.style.background=atLayer?BLOCK_COLORS[atLayer.type]:"rgba(10,24,48,.35)";
+    b.textContent=part?part.icon:(top?"⬆":"");
+    b.title=top?("積み上がり "+here.length+"段"):"空き";
     b.onclick=()=>{
-      const old=shipSlots[i];shipSlots[i]=selectedPart;
-      if(shipCost()>campaign.points+120){shipSlots[i]=old;alert("ポイント不足！ 地域を制覇して造船ポイントを稼ごう");}
+      const idx=buildBlocks.findIndex(bb=>bb.x===x&&bb.z===z&&bb.y===buildLayer);
+      if(selectedPart==="empty"){
+        if(idx>=0)buildBlocks.splice(idx,1);
+      }else if(idx>=0){
+        buildBlocks[idx].type=selectedPart;
+      }else{
+        if(buildLayer>0&&!buildBlocks.some(bb=>bb.x===x&&bb.z===z&&bb.y===buildLayer-1)){
+          alert("下にブロックがないと積めないよ！ まず1段目から置こう");return;
+        }
+        buildBlocks.push({x,z,y:buildLayer,type:selectedPart});
+      }
+      if(voxelCost()>campaign.points+240){
+        alert("ポイント不足！ 地域を制覇して造船ポイントを稼ごう");
+        buildBlocks=buildBlocks.filter(bb=>!(bb.x===x&&bb.z===z&&bb.y===buildLayer));
+      }
       applyShipyard();renderShipyard();
     };
     grid.appendChild(b);
-  });
+  }
   const st=shipStatsCalc();
-  $("shipStats").innerHTML="使用ポイント "+shipCost()+"／"+(campaign.points+120)+"pt<br>主砲×"+st.gun.toFixed(2)+"　対空×"+st.aa.toFixed(2)+"　VLS×"+st.vls.toFixed(2)+"　探知×"+st.radar.toFixed(2)+"<br>HP "+st.hp+"　最高速×"+st.speed.toFixed(2)+"　ICBMゲージ×"+st.icbm.toFixed(2)+"　NPC機+"+st.hangar;
+  $("shipStats").innerHTML="使用ポイント "+shipCost()+"／"+(campaign.points+240)+"pt　ブロック数 "+buildBlocks.length+"<br>主砲×"+st.gun.toFixed(2)+"　対空×"+st.aa.toFixed(2)+"　VLS×"+st.vls.toFixed(2)+"　探知×"+st.radar.toFixed(2)+"<br>HP "+st.hp+"　最高速×"+st.speed.toFixed(2)+"　ICBMゲージ×"+st.icbm.toFixed(2)+"　NPC機+"+st.hangar;
 }
 function startCampaignRegion(i){
   campaign.region=i;campaign.round=1;saveCampaign();applyTheme(i);
