@@ -1,0 +1,17 @@
+{
+  "name": "CARRIER STORM",
+  "short_name": "CARRIER STORM",
+  "description": "空母・戦闘機・ICBM・核援護要請で戦うブラウザゲーム",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0a0e24",
+  "theme_color": "#0a0e24",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
