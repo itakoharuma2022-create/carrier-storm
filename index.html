@@ -273,6 +273,23 @@
   #enemyWarningTitle{font-size:24px;letter-spacing:1px}
   #enemyWarningSub{font-size:15px;color:#ffd7d4}
   @keyframes enemyWarnFlash{from{box-shadow:0 0 0 rgba(255,59,48,0)}to{box-shadow:0 0 34px rgba(255,59,48,.95)}}
+
+  #campaignScreen,#shipyardScreen{position:fixed;inset:0;z-index:60;background:linear-gradient(160deg,rgba(4,10,28,.96),rgba(38,16,44,.96));color:#fff;overflow:auto;padding:22px}
+  .campTitle{font-size:34px;font-weight:1000;text-align:center}
+  .campSub{text-align:center;color:#bcd7ff;margin:6px 0 18px;font-weight:700}
+  .regionGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:13px;max-width:980px;margin:0 auto}
+  .regionCard{border:2px solid rgba(255,255,255,.25);border-radius:18px;padding:16px;background:rgba(255,255,255,.07);text-align:left;color:#fff;cursor:pointer}
+  .regionCard.cleared{border-color:#37e08b;background:rgba(30,120,70,.35)}
+  .regionCard.locked{opacity:.42;cursor:not-allowed}
+  .regionCard b{font-size:25px}.regionCard span{display:block;color:#cfe4ff;margin-top:5px;font-weight:700}
+  .campClose{display:block;margin:20px auto;padding:13px 34px;border-radius:999px;border:0;background:#ffb03c;font-weight:1000;font-size:17px;cursor:pointer}
+  .deckGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;max-width:760px;margin:14px auto}
+  .slot{min-height:92px;border-radius:16px;border:2px dashed rgba(255,255,255,.4);background:rgba(20,60,110,.55);color:#fff;font-weight:1000;font-size:17px;cursor:pointer}
+  .slot small{display:block;color:#bcd7ff;margin-top:4px}
+  .partPalette{display:flex;flex-wrap:wrap;gap:9px;justify-content:center;max-width:900px;margin:10px auto}
+  .partBtn{padding:11px 15px;border-radius:999px;border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.09);color:#fff;font-weight:1000;cursor:pointer}
+  .partBtn.sel{border-color:#ffd23c;background:rgba(255,176,60,.35)}
+  .shipStats{text-align:center;font-weight:900;color:#ffe2a8;line-height:1.7}
 </style>
 </head>
 <body>
@@ -389,7 +406,7 @@
 <div id="home" class="overlay">
   <div class="homeTop">
     <span>⚓ NAVAL AIR COMMAND</span>
-    <span class="homeVersion">v2.6.1 PWA</span>
+    <span class="homeVersion">v3.2 PWA</span>
   </div>
   <div class="homeLayout">
     <section class="homeLeft">
@@ -403,9 +420,11 @@
       </div>
       <div class="homeMenu">
         <button id="startBtn">⚓ 出撃する</button>
-        <button class="homeBtn" id="shipyardBtn">🛠️ 造船所<small>パーツ配置型・次回実装</small></button>
+        <button class="homeBtn" id="shipyardBtn">🛠️ 造船所<small>パーツ配置で性能変化</small></button>
+        <button class="homeBtn" id="onlineBtn">🌐 オンライン対戦<small>ルームコードで友達と対戦</small></button>
         <button class="homeBtn" id="homeHowBtn">🎮 操作方法<small>空母・戦闘機・指揮命令</small></button>
         <button class="homeBtn" id="homeSettingsBtn">⚙️ 設定<small>画質・GOD MODE</small></button>
+        <button class="homeBtn" id="campaignBtn">🗾 全世界制覇<small>日本→南極・順番に制覇</small></button>
         <button class="homeBtn" id="homeMissionBtn">🎯 作戦概要<small>艦隊・島・煙幕・レーダー</small></button>
       </div>
       <div id="homeNotice">夕日の海で、板子＋NPC指揮官2名の連合艦隊が待機中。</div>
@@ -460,6 +479,33 @@
   </div>
 </div>
 
+
+<div id="campaignScreen" class="hidden">
+  <div class="campTitle">🗾 全世界制覇作戦</div>
+  <div class="campSub" id="campaignSub">日本から南極まで、順番に世界を制覇していこう！</div>
+  <div class="regionGrid" id="regionGrid"></div>
+  <button class="campClose" id="campaignClose">ホームへ戻る</button>
+</div>
+<div id="shipyardScreen" class="hidden">
+  <div class="campTitle">🛠️ 造船所</div>
+  <div class="campSub">パーツを選んで甲板スロットをタップ。配置で性能が変わる！</div>
+  <div class="partPalette" id="partPalette"></div>
+  <div class="deckGrid" id="deckGrid"></div>
+  <div class="shipStats" id="shipStats"></div>
+  <button class="campClose" id="shipyardClose">この艦で決定</button>
+</div>
+
+<div id="onlineScreen" class="hidden" style="position:fixed;inset:0;z-index:60;background:linear-gradient(160deg,rgba(4,10,28,.96),rgba(10,44,66,.96));color:#fff;padding:26px;text-align:center">
+  <div class="campTitle">🌐 オンライン対戦</div>
+  <div class="campSub">ホストがコードを作って、友達がコードで参加！</div>
+  <button class="campClose" id="onlineHostBtn">🏠 ルームを作る</button>
+  <div style="margin:16px">
+    <input id="onlineCodeInput" inputmode="numeric" maxlength="6" placeholder="6桁コード" style="font-size:24px;padding:12px;border-radius:14px;text-align:center;width:190px">
+    <button class="campClose" id="onlineJoinBtn" style="display:inline-block;margin:8px">⚔️ 参加する</button>
+  </div>
+  <div id="onlineStatus" style="font-weight:1000;color:#ffe2a8;font-size:19px;min-height:30px"></div>
+  <button class="campClose" id="onlineClose">ホームへ戻る</button>
+</div>
 <div id="gameover" class="overlay hidden">
   <div class="title" id="overTitle">空母 撃沈…</div>
   <div id="finalScore"></div>
@@ -467,6 +513,7 @@
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 "use strict";
 /* ============================================================
@@ -554,16 +601,16 @@ addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updat
 /* ---------- 空・太陽・光 ---------- */
 const sky=new THREE.Mesh(new THREE.SphereGeometry(4200,24,16),new THREE.ShaderMaterial({
   side:THREE.BackSide,depthWrite:false,fog:false,
-  uniforms:{},
+  uniforms:{uTop:{value:new THREE.Color(0x0d1a52)},uMid:{value:new THREE.Color(0x733366)},uHor:{value:new THREE.Color(0xff8538)},uSun:{value:new THREE.Color(0xff8c40)}},
   vertexShader:"varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
-  fragmentShader:`varying vec3 vP;
+  fragmentShader:`varying vec3 vP;uniform vec3 uTop;uniform vec3 uMid;uniform vec3 uHor;uniform vec3 uSun;
     void main(){float h=normalize(vP).y;
-      vec3 top=vec3(0.05,0.10,0.32),mid=vec3(0.45,0.20,0.42),hor=vec3(1.0,0.52,0.22),low=vec3(0.16,0.10,0.26);
+      vec3 top=uTop,mid=uMid,hor=uHor,low=uMid*0.4;
       vec3 c=h>0.22?mix(mid,top,smoothstep(0.22,0.75,h)):mix(hor,mid,smoothstep(0.0,0.22,h));
       if(h<0.0)c=mix(hor,low,smoothstep(0.0,-0.25,h));
       vec3 sd=normalize(vec3(-0.55,0.10,-0.82));
       float s=max(dot(normalize(vP),sd),0.0);
-      c+=vec3(1.0,0.55,0.25)*pow(s,90.0)*1.6+vec3(1.0,0.45,0.2)*pow(s,7.0)*0.35;
+      c+=uSun*pow(s,90.0)*1.6+uSun*pow(s,7.0)*0.35;
       gl_FragColor=vec4(c,1.0);}`
 }));
 scene.add(sky);
@@ -577,15 +624,15 @@ scene.add(new THREE.HemisphereLight(0x8a7bd8,0x1c2a4a,0.75));
 const amb=new THREE.AmbientLight(0xffd9b0,0.28);scene.add(amb);
 
 /* ---------- 海 ---------- */
-const oceanUniforms={uTime:{value:0}};
+const oceanUniforms={uTime:{value:0},uDeep:{value:new THREE.Color(0x081a42)},uLift:{value:new THREE.Color(0x1a3d73)},uGlow:{value:new THREE.Color(0xfa732e)}};
 const ocean=new THREE.Mesh(new THREE.PlaneGeometry(7000,7000,110,110),new THREE.ShaderMaterial({
   uniforms:oceanUniforms,fog:false,
   vertexShader:`uniform float uTime;varying vec3 vW;varying float vH;
     void main(){vec4 wp=modelMatrix*vec4(position,1.0);
       float h=sin(wp.x*0.018+uTime*1.15)*1.15+cos(wp.z*0.021+uTime*0.9)*1.0+sin((wp.x+wp.z)*0.045+uTime*1.9)*0.45;
       wp.y+=h;vH=h;vW=wp.xyz;gl_Position=projectionMatrix*viewMatrix*wp;}`,
-  fragmentShader:`uniform float uTime;varying vec3 vW;varying float vH;
-    void main(){vec3 deep=vec3(0.03,0.10,0.26),lift=vec3(0.10,0.24,0.45),sunset=vec3(0.98,0.45,0.20);
+  fragmentShader:`uniform float uTime;uniform vec3 uDeep;uniform vec3 uLift;uniform vec3 uGlow;varying vec3 vW;varying float vH;
+    void main(){vec3 deep=uDeep,lift=uLift,sunset=uGlow;
       vec3 c=mix(deep,lift,clamp(vH*0.32+0.45,0.0,1.0));
       float sp1=sin(vW.x*0.34+sin(vW.z*0.19+uTime*0.8)*2.4+uTime*2.3);
       float sp2=sin(vW.z*0.40+sin(vW.x*0.15-uTime*0.6)*2.4-uTime*1.8);
@@ -1984,7 +2031,9 @@ function damagePlayerJet(d){
 function checkWaveClear(){
   if(waveTimer>=0)return;
   if(enemies.every(e=>e.dying)&&enemyJets.every(e=>e.dying)){
-    waveTimer=3.2;addScore(500*wave);
+    addScore(500*wave);
+    if(campaign.region>=0){if(campaignRoundClear()){waveTimer=-1;return;}waveTimer=3.2;}
+    else waveTimer=3.2;
     banner("敵艦隊 全滅！ WAVE "+wave+" 制圧",2800);
     carrier.hp=clamp(carrier.hp+carrier.maxHp*0.16,0,carrier.maxHp);
     icbmGauge=clamp(icbmGauge+26,0,100);
@@ -2002,6 +2051,13 @@ function fireShell(from,targetPos,friendly,dmg,speed,source){
   vel.y+=dist*0.16; /* 山なり */
   shells.push({mesh,vel,friendly,dmg,life:6,source:source||(friendly?"ally":"enemy")});
 }
+function checkOnlineHit(pos,dmg){
+  if(!online.active||!online.opponent||!online.opponent.visible)return;
+  if(pos.distanceTo(online.opponent.position)<190){
+    online.conn.send({type:"hit",dmg:Math.round(dmg)});
+    explosionFX(pos.clone().setY(16),2.2);showHit(pos.clone().setY(26),dmg,false,"🌐命中");
+  }
+}
 function fireMainGuns(){
   if(carrier.gunCd>0)return;carrier.gunCd=0.85;playerRevealed=Math.max(playerRevealed,4);
   const target=lockTarget&&!lockTarget.ref.dying?lockTarget.ref.g.position.clone().setY(lockTarget.kind==="ship"?6:lockTarget.ref.g.position.y)
@@ -2010,7 +2066,7 @@ function fireMainGuns(){
     for(const mz of t.userData.muzzles){
       const from=mz.getWorldPosition(V3());
       const aim=target.clone();aim.x+=rand(-14,14);aim.z+=rand(-14,14);
-      fireShell(from,aim,true,26*god.fire,340,"player");
+      fireShell(from,aim,true,26*god.fire*shipStats.gun,340,"player");
       burst(from,7,20,0.45,6,1,0.72,0.35,{drag:2});
     }
     t.position.y=7.1-0.35;setTimeout(()=>t.position.y=7.1,110); /* 反動 */
@@ -2741,17 +2797,216 @@ function clearEntities(){
 }
 function resetGame(){
   clearEntities();
-  score=0;wave=1;icbmGauge=55;waveTimer=-1;shake=0;lockTarget=null;manualLock=null;lockCamera=false;npcAdviceState="";npcAdviceCooldown=0;updateLockButtons();
+  score=0;wave=campaign.region>=0?1+campaign.region:1;icbmGauge=55;waveTimer=-1;shake=0;lockTarget=null;manualLock=null;lockCamera=false;npcAdviceState="";npcAdviceCooldown=0;updateLockButtons();
   smokeCd=0;radarCd=0;radarActive=0;radarPulseCd=0;playerRevealed=0;islandHitCd=0;
   smokeZones.forEach(z=>scene.remove(z.mesh));smokeZones.length=0;updateTacticalButtons();
-  carrier.hp=carrier.maxHp;carrier.speed=0;carrier.heading=0.5;
+  applyShipyard();carrier.hp=carrier.maxHp;carrier.speed=0;carrier.heading=0.5;
   carrier.g.position.set(0,0,0);carrier.g.rotation.set(0,carrier.heading,0);
   pj.hp=pj.maxHp;pj.active=false;pj.speed=0;pj.mslPrep=1;missileLock.progress=0;missileLock.ref=null;(pj.g.userData.hardpoints||[]).forEach(h=>h.visible=true);pj.ready=true;pj.arriving=false;pj.arriveDelay=0;mode="ship";npcAirWing=false;
   fleetCommand="guard";updateCommandUI();
   damageNumbers.forEach(d=>d.el.remove());damageNumbers=[];
   ensureWingmen();wingmen.forEach((w,i)=>{if(w.commanderJet)return;w.state="parked";w.hp=w.maxHp;w.dying=0;w.respawn=0;w.delay=0;w.needsLaunch=false;w.launchT=-1;w.g.visible=true;parkJet(w.g,i);});
   parkPlayerJet();
-  spawnWave(1);
+  spawnWave(wave);
+}
+
+/* ---------- 全世界制覇＋造船所 ---------- */
+const REGIONS=[
+ {name:"日本",rounds:2,icon:"🗾",desc:"まずは日本近海を制圧"},
+ {name:"韓国・台湾",rounds:3,icon:"🌊",desc:"東シナ海の艦隊戦"},
+ {name:"中国",rounds:3,icon:"🐉",desc:"南シナ海の大艦隊"},
+ {name:"東南アジア",rounds:4,icon:"🌴",desc:"マラッカ海峡を制覇"},
+ {name:"インド",rounds:4,icon:"🕌",desc:"インド洋の激戦"},
+ {name:"中東",rounds:5,icon:"🛢️",desc:"ペルシャ湾防衛線"},
+ {name:"ヨーロッパ",rounds:5,icon:"🏰",desc:"地中海〜大西洋"},
+ {name:"アフリカ",rounds:6,icon:"🦁",desc:"喜望峰を回れ"},
+ {name:"北米",rounds:6,icon:"🗽",desc:"太平洋横断・西海岸"},
+ {name:"南米",rounds:7,icon:"🌎",desc:"南大西洋の大海戦"},
+ {name:"オセアニア",rounds:7,icon:"🦘",desc:"南太平洋制覇"},
+ {name:"南極",rounds:8,icon:"🧊",desc:"最終決戦・氷の大陸"},
+];
+let campaign={unlocked:0,cleared:[],points:120,region:-1,round:0};
+try{const c=JSON.parse(localStorage.getItem("carrierCampaign")||"null");if(c)campaign=Object.assign(campaign,c);}catch(e){}
+function saveCampaign(){try{localStorage.setItem("carrierCampaign",JSON.stringify(campaign));}catch(e){}}
+const PARTS=[
+ {id:"empty",name:"空き",icon:"⬜",cost:0,desc:"何も置かない"},
+ {id:"turret",name:"主砲",icon:"💥",cost:18,desc:"主砲威力+18%"},
+ {id:"aa",name:"対空砲",icon:"🎯",cost:14,desc:"対空+25%"},
+ {id:"vls",name:"VLS",icon:"🚀",cost:20,desc:"ミサイル威力+20%"},
+ {id:"radar",name:"レーダー",icon:"📡",cost:14,desc:"探知範囲+18%"},
+ {id:"armor",name:"装甲",icon:"🛡️",cost:16,desc:"HP+260"},
+ {id:"engine",name:"エンジン",icon:"⚙️",cost:15,desc:"最高速+12%"},
+ {id:"icbm",name:"ICBM設備",icon:"☢️",cost:24,desc:"ICBMゲージ+35%"},
+ {id:"hangar",name:"格納庫",icon:"🛩️",cost:18,desc:"NPC機+1"},
+];
+let shipSlots=Array(12).fill("empty");
+try{const a=JSON.parse(localStorage.getItem("carrierShipyard")||"null");if(Array.isArray(a)&&a.length===12)shipSlots=a;}catch(e){}
+let selectedPart="turret";
+function shipPartCount(id){return shipSlots.filter(x=>x===id).length;}
+function shipCost(){return shipSlots.reduce((sum,id)=>sum+(PARTS.find(p=>p.id===id)||PARTS[0]).cost,0);}
+function shipStatsCalc(){
+  return {
+    gun:1+shipPartCount("turret")*0.18,
+    aa:1+shipPartCount("aa")*0.25,
+    vls:1+shipPartCount("vls")*0.20,
+    radar:1+shipPartCount("radar")*0.18,
+    hp:2200+shipPartCount("armor")*260,
+    speed:1+shipPartCount("engine")*0.12,
+    icbm:1+shipPartCount("icbm")*0.35,
+    hangar:shipPartCount("hangar"),
+  };
+}
+let shipStats=shipStatsCalc();
+function applyShipyard(){
+  shipStats=shipStatsCalc();
+  carrier.maxHp=shipStats.hp;
+  carrier.hp=clamp(carrier.hp,0,carrier.maxHp);
+  try{localStorage.setItem("carrierShipyard",JSON.stringify(shipSlots));}catch(e){}
+}
+function renderCampaign(){
+  const grid=$("regionGrid");grid.innerHTML="";
+  $("campaignSub").textContent="制覇 "+campaign.cleared.length+"／"+REGIONS.length+" 地域　造船ポイント "+campaign.points+"pt";
+  REGIONS.forEach((r,i)=>{
+    const locked=i>campaign.unlocked,cleared=campaign.cleared.includes(i);
+    const b=document.createElement("button");
+    b.className="regionCard"+(cleared?" cleared":"")+(locked?" locked":"");
+    b.innerHTML="<b>"+r.icon+" "+r.name+"</b><span>"+r.desc+"</span><span>全"+r.rounds+"ラウンド／難易度 "+"★".repeat(1+Math.floor(i/2))+"</span><span>"+(cleared?"✅ 制覇済み（再挑戦可）":locked?"🔒 前の地域を制覇で解放":"⚔️ 出撃する")+"</span>";
+    b.onclick=()=>{if(!locked)startCampaignRegion(i);};
+    grid.appendChild(b);
+  });
+}
+function renderShipyard(){
+  const pal=$("partPalette");pal.innerHTML="";
+  PARTS.forEach(p=>{
+    const b=document.createElement("button");
+    b.className="partBtn"+(selectedPart===p.id?" sel":"");
+    b.textContent=p.icon+" "+p.name+"（"+p.cost+"pt）";
+    b.onclick=()=>{selectedPart=p.id;renderShipyard();};
+    pal.appendChild(b);
+  });
+  const grid=$("deckGrid");grid.innerHTML="";
+  shipSlots.forEach((id,i)=>{
+    const p=PARTS.find(x=>x.id===id)||PARTS[0];
+    const b=document.createElement("button");b.className="slot";
+    b.innerHTML=p.icon+" "+p.name+"<small>"+p.desc+"</small>";
+    b.onclick=()=>{
+      const old=shipSlots[i];shipSlots[i]=selectedPart;
+      if(shipCost()>campaign.points+120){shipSlots[i]=old;alert("ポイント不足！ 地域を制覇して造船ポイントを稼ごう");}
+      applyShipyard();renderShipyard();
+    };
+    grid.appendChild(b);
+  });
+  const st=shipStatsCalc();
+  $("shipStats").innerHTML="使用ポイント "+shipCost()+"／"+(campaign.points+120)+"pt<br>主砲×"+st.gun.toFixed(2)+"　対空×"+st.aa.toFixed(2)+"　VLS×"+st.vls.toFixed(2)+"　探知×"+st.radar.toFixed(2)+"<br>HP "+st.hp+"　最高速×"+st.speed.toFixed(2)+"　ICBMゲージ×"+st.icbm.toFixed(2)+"　NPC機+"+st.hangar;
+}
+function startCampaignRegion(i){
+  campaign.region=i;campaign.round=1;saveCampaign();applyTheme(i);
+  $("campaignScreen").classList.add("hidden");
+  startGame();
+  banner("🗾 "+REGIONS[i].name+"制覇作戦 ラウンド1／"+REGIONS[i].rounds,3400);
+}
+function campaignRoundClear(){
+  if(campaign.region<0)return false;
+  const r=REGIONS[campaign.region];
+  if(campaign.round>=r.rounds){
+    if(!campaign.cleared.includes(campaign.region)){
+      campaign.cleared.push(campaign.region);
+      campaign.points+=60+campaign.region*25;
+    }
+    campaign.unlocked=Math.max(campaign.unlocked,Math.min(REGIONS.length-1,campaign.region+1));
+    const done=campaign.cleared.length>=REGIONS.length;
+    saveCampaign();
+    banner(done?"🏆 全世界制覇達成！！":"🗾 "+r.name+" 制覇！！",4200);
+    msg(done?"全世界を制覇した！ 造船ポイント獲得":"次の地域が解放された！ 造船ポイント獲得");
+    campaign.region=-1;
+    setTimeout(()=>{mode="home";$("hud").classList.add("hidden");$("home").classList.remove("hidden");renderCampaign();$("campaignScreen").classList.remove("hidden");},3600);
+    return true;
+  }
+  campaign.round++;
+  banner("🗾 "+r.name+" ラウンド"+campaign.round+"／"+r.rounds,3200);
+  return false;
+}
+
+/* ---------- ステージ景色テーマ ---------- */
+const THEMES=[
+ {top:0x0d2a6b,mid:0x5a4a8c,hor:0xff9a4d,sun:0xffa050,deep:0x081a42,lift:0x1a4d8c,glow:0xfa8c3d,fog:0x4a3566,weather:"petal",label:"🌸 日本・夕凪の海"},
+ {top:0x123a7a,mid:0x3a6a9c,hor:0xffc98a,sun:0xffd9a0,deep:0x062a4a,lift:0x14608c,glow:0xffc98a,fog:0x35506e,weather:"none",label:"🌊 東シナ海・朝焼け"},
+ {top:0x1a2a4a,mid:0x6b2a3a,hor:0xff6a3d,sun:0xff7a40,deep:0x0a1e38,lift:0x1e4a66,glow:0xff6a3d,fog:0x4d2a38,weather:"rain",label:"🐉 南シナ海・嵐"},
+ {top:0x0a4a7a,mid:0x1a9c8c,hor:0xffe29a,sun:0xfff0b0,deep:0x043d5c,lift:0x0a8c9c,glow:0xffe29a,fog:0x2a7a7a,weather:"none",label:"🌴 熱帯・マラッカ海峡"},
+ {top:0x2a3a8c,mid:0x9c4a6b,hor:0xffb03c,sun:0xffc060,deep:0x0a2a52,lift:0x245a8c,glow:0xffb03c,fog:0x5c3a5c,weather:"none",label:"🕌 インド洋・夕焼け"},
+ {top:0x3a5a9c,mid:0xc98a4d,hor:0xffe0a0,sun:0xfff3c4,deep:0x0e3d5c,lift:0x2a7a8c,glow:0xffe0a0,fog:0x9c7a52,weather:"sand",label:"🏜️ 中東・砂嵐"},
+ {top:0x1c3d7a,mid:0x5c7ab0,hor:0xffd7b0,sun:0xffe8c8,deep:0x082c52,lift:0x1e5c8c,glow:0xffd7b0,fog:0x4d648c,weather:"none",label:"🏰 地中海・穏やかな夕方"},
+ {top:0x4a2a6b,mid:0xb05c3d,hor:0xff8c3d,sun:0xff9a40,deep:0x0a2440,lift:0x24506e,glow:0xff8c3d,fog:0x6e4538,weather:"sand",label:"🦁 アフリカ・赤い夕日"},
+ {top:0x0a1e4d,mid:0x2a4a8c,hor:0x7ab0ff,sun:0xb0d4ff,deep:0x04122e,lift:0x123a66,glow:0x7ab0ff,fog:0x1e3560,weather:"none",label:"🗽 北米・青い夜明け"},
+ {top:0x123d2a,mid:0x2a8c5c,hor:0xffd23c,sun:0xffe27a,deep:0x06382e,lift:0x0e7a5c,glow:0xffd23c,fog:0x2a5c45,weather:"rain",label:"🌎 南米・スコール"},
+ {top:0x0a5c8c,mid:0x2ab0c9,hor:0xfff3b0,sun:0xfff8d0,deep:0x04405c,lift:0x0a9cb0,glow:0xfff3b0,fog:0x3a8c9c,weather:"none",label:"🦘 南太平洋・真昼"},
+ {top:0x1a3d66,mid:0x7ab0d4,hor:0xdff4ff,sun:0xffffff,deep:0x0a2c4d,lift:0x2a6a9c,glow:0xdff4ff,fog:0x8cb8d4,weather:"snow",label:"🧊 南極・氷の海"},
+];
+let currentTheme=THEMES[0];
+function applyTheme(i){
+  const t=THEMES[clamp(i,0,THEMES.length-1)];currentTheme=t;
+  sky.material.uniforms.uTop.value.setHex(t.top);
+  sky.material.uniforms.uMid.value.setHex(t.mid);
+  sky.material.uniforms.uHor.value.setHex(t.hor);
+  sky.material.uniforms.uSun.value.setHex(t.sun);
+  oceanUniforms.uDeep.value.setHex(t.deep);
+  oceanUniforms.uLift.value.setHex(t.lift);
+  oceanUniforms.uGlow.value.setHex(t.glow);
+  scene.fog.color.setHex(t.fog);
+  sun.color.setHex(t.sun);
+  msg("景色："+t.label);
+}
+function updateWeather(dt){
+  const w=currentTheme.weather;if(!w||w==="none"||mode==="home")return;
+  const c=camera.position;
+  for(let i=0;i<5*QUALITY[quality].part;i++){
+    const x=c.x+rand(-260,260),z=c.z+rand(-260,260);
+    if(w==="snow")spawnP(x,rand(60,150),z,rand(-8,8),rand(-26,-14),rand(-8,8),rand(2.4,4),rand(5,9),0.95,0.98,1,{drag:0.2});
+    else if(w==="rain")spawnP(x,rand(80,160),z,rand(-4,4),rand(-150,-110),rand(-4,4),rand(0.7,1.1),rand(3,5),0.65,0.8,1,{drag:0.05});
+    else if(w==="sand")spawnP(x,rand(4,70),z,rand(38,72),rand(-4,8),rand(-14,14),rand(1.4,2.6),rand(6,12),0.92,0.72,0.42,{drag:0.15});
+    else if(w==="petal")spawnP(x,rand(20,90),z,rand(-16,16),rand(-14,-6),rand(-16,16),rand(2.6,4.4),rand(5,8),1,0.72,0.82,{drag:0.3});
+  }
+}
+/* ---------- オンライン対戦（PeerJS・ルームコード） ---------- */
+const online={peer:null,conn:null,code:null,opponent:null,oppHp:2200,sendT:0,active:false};
+function onlineStatus(t){const el=$("onlineStatus");if(el)el.textContent=t;}
+function ensureOpponent(){
+  if(online.opponent)return online.opponent;
+  const g=makeCarrier();g.visible=false;scene.add(g);online.opponent=g;return g;
+}
+function setupOnlineConn(conn){
+  online.conn=conn;
+  conn.on("open",()=>{online.active=true;onlineStatus("✅ 接続完了！ 対戦開始");ensureOpponent().visible=true;startGame();banner("🌐 オンライン対戦 開始！",3000);});
+  conn.on("data",d=>{
+    if(!d)return;
+    if(d.type==="state"&&online.opponent){
+      online.opponent.position.set(d.x,0,d.z);online.opponent.rotation.y=d.h;online.oppHp=d.hp;
+    }else if(d.type==="hit"){damageCarrier(d.dmg);msg("🌐 相手の攻撃が命中！");}
+    else if(d.type==="icbm"){banner("☢️ 相手がICBM発射！",2600);sfx.icbmAlarmPure();}
+  });
+  conn.on("close",()=>{online.active=false;onlineStatus("切断されました");if(online.opponent)online.opponent.visible=false;});
+}
+function hostOnline(){
+  if(typeof Peer==="undefined"){onlineStatus("PeerJS読み込み中…少し待って再試行");return;}
+  online.code=String(Math.floor(100000+Math.random()*900000));
+  online.peer=new Peer("carrier-storm-"+online.code);
+  online.peer.on("open",()=>onlineStatus("ルームコード："+online.code+"（友達に教えてね）"));
+  online.peer.on("connection",setupOnlineConn);
+  online.peer.on("error",e=>onlineStatus("エラー："+e.type));
+}
+function joinOnline(code){
+  if(typeof Peer==="undefined"){onlineStatus("PeerJS読み込み中…少し待って再試行");return;}
+  online.peer=new Peer();
+  online.peer.on("open",()=>{onlineStatus("接続中…");setupOnlineConn(online.peer.connect("carrier-storm-"+code));});
+  online.peer.on("error",e=>onlineStatus("エラー："+e.type));
+}
+function updateOnline(dt){
+  if(!online.active||!online.conn||!online.conn.open)return;
+  online.sendT-=dt;
+  if(online.sendT<=0){
+    online.sendT=0.12;
+    online.conn.send({type:"state",x:carrier.g.position.x,z:carrier.g.position.z,h:carrier.heading,hp:carrier.hp});
+  }
 }
 function startGame(){
   initAudio();
@@ -3282,7 +3537,7 @@ function updateCarrier(dt){
   if(mode==="ship"){
     const throttleAxis=steerAxisY();
     carrier.speed+=(throttleAxis>0?9*throttleAxis:11*throttleAxis)*dt;
-    carrier.speed=clamp(carrier.speed,-7,30*god.speed);
+    carrier.speed=clamp(carrier.speed,-7,30*god.speed*shipStats.speed);
     const rudder=steerAxisX();
     carrier.heading+=rudder*0.25*dt*clamp(Math.abs(carrier.speed)/14,0.38,1.55)*(carrier.speed<0?-1:1);
     if(input("fire"))fireMainGuns();
@@ -4050,7 +4305,7 @@ function updateProjectiles(dt){
       dead=true;
     }else if(p.y<=waveH(p.x,p.z,elapsed)+0.6){
       splashFX(p,1.5);if(p.distanceTo(camera.position)<700)sfx.splash();
-      if(s.friendly){for(const e of enemies){
+      if(s.friendly){if(s.source==="player")checkOnlineHit(p,s.dmg);for(const e of enemies){
         if(!e.dying&&p.distanceTo(e.g.position)<e.g.userData.len*0.55){
           const hit=shipHitResult(e,s.vel,s.dmg);
           const hitPos=p.clone().setY(8);
@@ -4702,10 +4957,14 @@ document.querySelectorAll(".homeTab").forEach(b=>b.addEventListener("click",()=>
 $("homeMissionBtn").addEventListener("click",()=>{initAudio();sfx.command();showHomePane("mission");});
 $("homeHowBtn").addEventListener("click",()=>{initAudio();sfx.command();showHomePane("how");});
 $("homeSettingsBtn").addEventListener("click",()=>{initAudio();sfx.command();showHomePane("settings");});
-$("shipyardBtn").addEventListener("click",()=>{
-  initAudio();sfx.command();
-  $("homeNotice").textContent="🛠️ 造船所は次回実装予定。主砲・甲板・レーダー・ICBMを配置できるようにします。";
-});
+$("shipyardBtn").addEventListener("click",()=>{renderShipyard();$("shipyardScreen").classList.remove("hidden");});
+$("shipyardClose").addEventListener("click",()=>{applyShipyard();$("shipyardScreen").classList.add("hidden");});
+$("campaignBtn").addEventListener("click",()=>{renderCampaign();$("campaignScreen").classList.remove("hidden");});
+$("campaignClose").addEventListener("click",()=>$("campaignScreen").classList.add("hidden"));
+$("onlineBtn").addEventListener("click",()=>$("onlineScreen").classList.remove("hidden"));
+$("onlineClose").addEventListener("click",()=>$("onlineScreen").classList.add("hidden"));
+$("onlineHostBtn").addEventListener("click",hostOnline);
+$("onlineJoinBtn").addEventListener("click",()=>joinOnline($("onlineCodeInput").value.trim()));
 saveHomeStats(loadHomeStats());
 /* ---------- UI配線 ---------- */
 document.querySelectorAll("#qualityRow .qbtn").forEach(b=>{
@@ -4757,7 +5016,7 @@ function animate(){
       parkPlayerJet();
       wingmen.forEach((w,i)=>{if(!w.commanderJet)parkJet(w.g,i);});
     }else if(mode!=="over"){
-      icbmGauge=clamp(icbmGauge+dt*1.15,0,100);
+      icbmGauge=clamp(icbmGauge+dt*1.15*shipStats.icbm,0,100);
       if(waveTimer>0){waveTimer-=dt;
         if(waveTimer<=0){wave++;spawnWave(wave);}}
       updateTacticalSystems(dt);
@@ -4770,13 +5029,13 @@ function animate(){
       updateAllyShips(dt);
       updateEnemies(dt);
       updateProjectiles(dt);
-      updateICBM(dt);updateNuclear(dt);updateEnemyStrategic(dt);
+      updateICBM(dt);updateNuclear(dt);updateEnemyStrategic(dt);updateWeather(dt);updateOnline(dt);
       updateLock();
       updateMissileLock(dt);
       updateEnemyArrows();
       updateHUD(dt);
     }else{
-      updateProjectiles(dt);updateICBM(dt);updateNuclear(dt);updateEnemyStrategic(dt);
+      updateProjectiles(dt);updateICBM(dt);updateNuclear(dt);updateEnemyStrategic(dt);updateWeather(dt);updateOnline(dt);
       carrier.g.position.y-=dt*1.4;carrier.g.rotation.z+=dt*0.02;
     }
     updateParticles(dt);
