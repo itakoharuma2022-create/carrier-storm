@@ -406,7 +406,7 @@
 <div id="home" class="overlay">
   <div class="homeTop">
     <span>⚓ NAVAL AIR COMMAND</span>
-    <span class="homeVersion">v3.2 PWA</span>
+    <span class="homeVersion">v3.2.1 PWA</span>
   </div>
   <div class="homeLayout">
     <section class="homeLeft">
@@ -464,6 +464,7 @@
         <div class="homePane hidden" id="homePaneSettings">
           <h2>⚙️ 設定</h2>
           <div class="qrow" id="qualityRow">
+            <button class="qbtn" data-q="potato">超軽量</button>
             <button class="qbtn" data-q="low">低</button>
             <button class="qbtn" data-q="mid">中</button>
             <button class="qbtn sel" data-q="high">高</button>
@@ -527,14 +528,14 @@ const V3=(x,y,z)=>new THREE.Vector3(x||0,y||0,z||0);
 const WORLD_R=1500;
 
 /* ---------- 画質 ---------- */
-const QUALITY={low:{pr:0.6,part:0.4,shadow:false},mid:{pr:1,part:0.7,shadow:false},
+const QUALITY={potato:{pr:0.35,part:0.15,shadow:false},low:{pr:0.6,part:0.4,shadow:false},mid:{pr:1,part:0.7,shadow:false},
   high:{pr:1.5,part:1,shadow:false},ultra:{pr:2,part:1.4,shadow:true},god:{pr:4.5,part:2.2,shadow:true}};
 let quality="high";              /* 現在の実効画質 */
 let userQuality="high";          /* ユーザーが選んだ上限画質 */
 let autoPerf=true,autoPerfLevel=0,perfFps=60,perfFrameTime=1/60,perfSampleT=0,perfSampleFrames=0;
 let perfLowWindows=0,perfHighTime=0,perfCooldown=0,perfLastChange="";
-const QUALITY_ORDER=["low","mid","high","ultra","god"];
-const QUALITY_LABEL={low:"低",mid:"中",high:"高",ultra:"ウルトラ",god:"神"};
+const QUALITY_ORDER=["potato","low","mid","high","ultra","god"];
+const QUALITY_LABEL={potato:"超軽量",low:"低",mid:"中",high:"高",ultra:"ウルトラ",god:"神"};
 function effectiveQuality(){
   const ceiling=QUALITY_ORDER.indexOf(userQuality);
   return QUALITY_ORDER[Math.max(0,ceiling-(autoPerf?autoPerfLevel:0))];
