@@ -381,7 +381,7 @@
 <div id="home" class="overlay">
   <div class="homeTop">
     <span>⚓ NAVAL AIR COMMAND</span>
-    <span class="homeVersion">v1.8.1 PWA</span>
+    <span class="homeVersion">v1.9 PWA</span>
   </div>
   <div class="homeLayout">
     <section class="homeLeft">
@@ -1397,7 +1397,7 @@ function makeNuclearMissileMesh(){
   const flameCore=new THREE.Mesh(new THREE.ConeGeometry(1.45,6.4,22),
     new THREE.MeshBasicMaterial({color:0xfff2b0,transparent:true,opacity:.96}));
   flameCore.rotation.x=Math.PI/2;flameCore.position.z=13.4;g.add(flameCore);
-  g.userData.thickRoundNuclear=true;
+  g.userData.thickRoundNuclear=true;g.userData.flame=flame;g.userData.flameCore=flameCore;
   g.userData.parts=g.children.length;
   g.userData.diameter=8.7;g.userData.length=21.5;
   return g;
@@ -2276,7 +2276,7 @@ function requestNuclearSupport(){
   if(!best){msg("核援護の標的なし");return;}
   nuclear.ready=false;nuclear.usedWave=wave;nuclear.phase="request";nuclear.t=0;nuclear.view=false;nuclear.launched=false;nuclear.reentryWarned=false;
   ensureNorthKoreaLaunchSite();
-  nuclear.mesh=makeNuclearMissileMesh();nuclear.mesh.scale.setScalar(2.15);
+  nuclear.mesh=makeNuclearMissileMesh();nuclear.mesh.scale.setScalar(2.55);
   nuclear.mesh.position.copy(NK_LAUNCH_POS).add(V3(0,72,0));
   nuclear.mesh.quaternion.setFromEuler(new THREE.Euler(-Math.PI/2,0,0));scene.add(nuclear.mesh);
   nuclear.targetRef=best;nuclear.target.copy(best.g.position);nuclear.target.y=4;
@@ -2365,34 +2365,41 @@ function updateNuclear(dt){
       m.position.copy(NK_LAUNCH_POS).add(V3(0,72+Math.sin(elapsed*28)*0.7,0));
       m.quaternion.setFromEuler(new THREE.Euler(-Math.PI/2,0,0));
       if(Math.random()<0.65)spawnP(m.position.x+rand(-18,18),44,m.position.z+rand(-18,18),rand(-28,28),rand(4,18),rand(-28,28),rand(1,2),rand(12,24),0.92,0.78,0.68,{drag:1.2,grow:2});
-    }else if(nuclear.phase==="ascent"){
-      const k=clamp((nuclear.t-1.2)/4,0,1),ease=k*k*(3-2*k);
-      const from=NK_LAUNCH_POS.clone().add(V3(0,72,0));
-      const to=nuclear.target.clone().add(V3(-520,1750,-430));
-      m.position.lerpVectors(from,to,ease);
-      m.lookAt(m.position.clone().add(to.clone().sub(from)));
-      for(let i=0;i<12*QUALITY[quality].part;i++)
-        spawnP(m.position.x+rand(-5,5),m.position.y-rand(10,44),m.position.z+rand(-5,5),rand(-18,18),rand(-70,-30),rand(-18,18),rand(1.2,2.4),rand(14,28),1,rand(0.5,0.78),0.32,{drag:0.9,grow:2});
-      flashLight(m.position,0xffa050,4.8,1000);shake=Math.max(shake,0.65);
-      if(k>=1){nuclear.phase="cruise";allianceFeedText="☢️ ゴッツイ核、大気圏外へ到達。敵連合上空へ移動中";updateNuclearCenter();}
-    }else if(nuclear.phase==="cruise"){
-      const k=clamp((nuclear.t-5.2)/2.8,0,1);
-      const from=nuclear.target.clone().add(V3(-520,1750,-430));
-      const to=nuclear.target.clone().add(V3(280,1880,-230));
-      m.position.lerpVectors(from,to,k);
-      m.lookAt(m.position.clone().add(to.clone().sub(from)));
-      for(let i=0;i<5*QUALITY[quality].part;i++)
-        spawnP(m.position.x+rand(-4,4),m.position.y+rand(-4,4),m.position.z+rand(-4,4),rand(-8,8),rand(-5,12),rand(-8,8),rand(1.6,2.8),rand(10,20),0.95,0.82,0.78,{drag:0.45,grow:2});
-      if(k>=1){nuclear.phase="reentry";allianceFeedText="🔥 ゴッツイ核、再突入！ 一気に到達する！";updateNuclearCenter();}
-    }else if(nuclear.phase==="reentry"){
-      if(!nuclear.reentryWarned){nuclear.reentryWarned=true;sfx.icbmAlarmPure();}
-      const k=clamp((nuclear.t-8)/2,0,1),ease=k*k;
-      const from=nuclear.target.clone().add(V3(280,1880,-230));
-      m.position.lerpVectors(from,nuclear.target,ease);
-      m.lookAt(nuclear.target);
-      for(let i=0;i<16*QUALITY[quality].part;i++)
-        spawnP(m.position.x+rand(-5,5),m.position.y+rand(-5,5),m.position.z+rand(-5,5),rand(-16,16),rand(28,76),rand(-16,16),rand(0.8,1.7),rand(15,30),1,rand(0.3,0.58),0.16,{drag:0.7,grow:1.9});
-      flashLight(m.position,0xff6030,5.6,1200);shake=Math.max(shake,0.55+k*1.1);
+    }else{
+      /* 滑らかな弾道：真っ直ぐ上がってから弧を描いて到達する一本のベジェ曲線 */
+      const k=clamp((nuclear.t-1.2)/8.8,0,1);
+      const u=k*k*(3-2*k)*0.35+Math.pow(k,1.22)*0.65; /* ゆっくり離陸→加速→再突入で最速 */
+      const P0=NK_LAUNCH_POS.clone().add(V3(0,72,0));
+      const P3=nuclear.target.clone();
+      const horiz=P3.clone().sub(P0);horiz.y=0;
+      const dist=horiz.length(),dir=horiz.clone().normalize();
+      const apex=Math.max(1900,dist*0.62);
+      const P1=P0.clone().add(V3(0,apex*0.92,0)).addScaledVector(dir,dist*0.04);
+      const P2=P3.clone().add(V3(0,apex,0)).addScaledVector(dir,-dist*0.30);
+      const a=P0.clone().lerp(P1,u),b=P1.clone().lerp(P2,u),c=P2.clone().lerp(P3,u);
+      const d=a.clone().lerp(b,u),e=b.clone().lerp(c,u);
+      const pos=d.clone().lerp(e,u);
+      const tangent=e.clone().sub(d);
+      if(tangent.lengthSq()>0.001){
+        const look=new THREE.Matrix4().lookAt(pos,pos.clone().add(tangent),V3(0,1,0));
+        const q=new THREE.Quaternion().setFromRotationMatrix(look);
+        m.quaternion.slerp(q,1-Math.exp(-dt*3.2)); /* 向きも滑らかに追従 */
+      }
+      m.position.copy(pos);
+      /* 炎のゆらぎと排煙トレイル */
+      const flick=1+Math.sin(elapsed*47)*0.16+Math.random()*0.12;
+      if(m.userData.flame)m.userData.flame.scale.set(flick,flick,1+Math.sin(elapsed*39)*0.22);
+      if(m.userData.flameCore)m.userData.flameCore.scale.set(flick,flick,1.1);
+      const tail=pos.clone().addScaledVector(tangent.clone().normalize(),-34);
+      const reentry=nuclear.t>=8;
+      for(let i=0;i<(reentry?16:10)*QUALITY[quality].part;i++)
+        spawnP(tail.x+rand(-4,4),tail.y+rand(-4,4),tail.z+rand(-4,4),rand(-14,14),rand(-24,10),rand(-14,14),
+          rand(1.4,2.8),rand(16,34),1,rand(reentry?0.3:0.55,0.82),0.3,{drag:0.55,grow:2.4});
+      flashLight(m.position,reentry?0xff6030:0xffa050,reentry?5.6:4.4,1150);
+      shake=Math.max(shake,reentry?0.55+k*1.1:0.4);
+      if(nuclear.phase==="ascent"&&nuclear.t>=5.2){nuclear.phase="cruise";allianceFeedText="☢️ ゴッツイ核、大気圏外へ到達。敵連合上空へ移動中";updateNuclearCenter();}
+      if(nuclear.phase==="cruise"&&nuclear.t>=8){nuclear.phase="reentry";allianceFeedText="🔥 ゴッツイ核、再突入！ 一気に到達する！";updateNuclearCenter();}
+      if(nuclear.phase==="reentry"&&!nuclear.reentryWarned){nuclear.reentryWarned=true;sfx.icbmAlarmPure();}
     }
   }
   updateNuclearCenter();
