@@ -469,7 +469,7 @@
 <div id="home" class="overlay">
   <div class="homeTop">
     <span>⚓ NAVAL AIR COMMAND</span>
-    <span class="homeVersion">v3.9.2 PWA</span>
+    <span class="homeVersion">v3.9.3 PWA</span>
   </div>
   <div class="homeLayout">
     <section class="homeLeft">
@@ -542,7 +542,7 @@
           </div>
           <div id="tabOnlineStatus" style="font-weight:1000;color:#ffe2a8;text-align:center;min-height:30px"></div>
           <button class="campClose" id="onlineTestBtn">🔧 接続テスト</button>
-          <div class="controls">繋がらない時は、両方とも最新版（v3.9.2）を開いて、ホストが先にルームを作って待ってね。</div>
+          <div class="controls">繋がらない時は、両方とも最新版（v3.9.3）を開いて、ホストが先にルームを作って待ってね。</div>
         </div>
         <div class="homePane hidden" id="homePaneSettings">
           <h2>⚙️ 設定</h2>
@@ -3837,14 +3837,14 @@ function updateLaunchLand(dt){
     const desiredPitch=clamp(Math.atan2(target.y-p.y,Math.max(60,distT)),-0.42,0.42);
     pj.loopAngle=lerp(pj.loopAngle||0,desiredPitch,dt*2.4);
     pj.pitch=pj.loopAngle;
-    const targetSpeed=landPhase===0?355:landPhase===1?175:58;
-    pj.speed=lerp(pj.speed,targetSpeed,dt*2.6);
+    const targetSpeed=landPhase===0?540:landPhase===1?340:165;
+    pj.speed=lerp(pj.speed,targetSpeed,dt*3.4);
     let rollAngle=0;
     if(pj.rollT>0){pj.rollT-=dt;rollAngle=(pj.rollDir||1)*(1-Math.max(0,pj.rollT)/0.85)*Math.PI*2;}
     pj.g.quaternion.setFromEuler(new THREE.Euler(pj.loopAngle,pj.heading,pj.bank+rollAngle,"YXZ"));
     forwardOf(pj.g,tmpV);
     p.addScaledVector(tmpV,pj.speed*dt);
-    if(pj.speed>120)launchFlame(p.clone(),tmpV,landPhase===0?3.2:2.0);
+    launchFlame(p.clone(),tmpV,3.6); /* 最後までブースト */
     if(p.y<deckY+1.2&&landPhase===2)p.y=deckY+1.2;
     showLaunchHud("🤖 AUTOPILOT RETURN",
       landPhase===0?"進入ゲートへ旋回中":landPhase===1?"最終進入":"着艦",
