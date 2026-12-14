@@ -469,7 +469,7 @@
 <div id="home" class="overlay">
   <div class="homeTop">
     <span>⚓ NAVAL AIR COMMAND</span>
-    <span class="homeVersion">v3.9.3 PWA</span>
+    <span class="homeVersion">v3.9.4 PWA</span>
   </div>
   <div class="homeLayout">
     <section class="homeLeft">
@@ -542,7 +542,7 @@
           </div>
           <div id="tabOnlineStatus" style="font-weight:1000;color:#ffe2a8;text-align:center;min-height:30px"></div>
           <button class="campClose" id="onlineTestBtn">🔧 接続テスト</button>
-          <div class="controls">繋がらない時は、両方とも最新版（v3.9.3）を開いて、ホストが先にルームを作って待ってね。</div>
+          <div class="controls">繋がらない時は、両方とも最新版（v3.9.4）を開いて、ホストが先にルームを作って待ってね。</div>
         </div>
         <div class="homePane hidden" id="homePaneSettings">
           <h2>⚙️ 設定</h2>
@@ -3772,13 +3772,13 @@ function setFleetCommand(cmd,announce=true){
 }
 function landAssist(){
   if(mode!=="jet")return;
-  mode="landing";landT=0;landPhase=0;returnBoosters.visible=true;landFrom.copy(pj.g.position);landFromQ.copy(pj.g.quaternion);
+  mode="landing";landT=0;landPhase=0;landLoop=0;landLoopDone=false;returnBoosters.visible=true;landFrom.copy(pj.g.position);landFromQ.copy(pj.g.quaternion);
   const dist=pj.g.position.distanceTo(carrier.g.position);
   landDur=clamp(3.2+dist/260,3.2,9);
   banner("🚀 帰還用ロケットブースター噴射！！",2400);sfx.launchGo&&sfx.launchGo();
   msg("自動操縦ON。滑らかに着艦します");updateGuide();updateTouchLabels();
 }
-let landDur=4,landPhase=null;
+let landDur=4,landPhase=null,landLoop=0,landLoopDone=false;
 const returnBoosters=new THREE.Group();
 for(const sx of[-4.6,4.6]){
   const pod=new THREE.Mesh(new THREE.CylinderGeometry(0.85,1.05,7,12),
@@ -3835,7 +3835,15 @@ function updateLaunchLand(dt){
     pj.heading+=clamp(dh,-turnRate*(aero?1.7:1)*dt,turnRate*(aero?1.7:1)*dt);
     pj.bank=lerp(pj.bank,clamp(dh*1.4,-1.05,1.05),dt*3.2);
     const desiredPitch=clamp(Math.atan2(target.y-p.y,Math.max(60,distT)),-0.42,0.42);
-    pj.loopAngle=lerp(pj.loopAngle||0,desiredPitch,dt*2.4);
+    /* 垂直上昇Uターン（インメルマン）：真後ろを向いていたら急上昇して反転 */
+    if(landPhase<2&&Math.abs(dh)>2.35&&!landLoopDone){landLoop=0.0001;landLoopDone=true;msg("⬆️ 垂直上昇Uターン！");}
+    if(landLoop>0){
+      landLoop+=dt*2.6;
+      pj.loopAngle=Math.sin(Math.min(landLoop,Math.PI))*1.35;
+      if(landLoop>=Math.PI){landLoop=0;pj.heading+=Math.PI;pj.loopAngle=0;msg("🔄 反転完了！ 母艦へ一直線");}
+    }else{
+      pj.loopAngle=lerp(pj.loopAngle||0,desiredPitch,dt*2.4);
+    }
     pj.pitch=pj.loopAngle;
     const targetSpeed=landPhase===0?540:landPhase===1?340:165;
     pj.speed=lerp(pj.speed,targetSpeed,dt*3.4);
