@@ -469,7 +469,7 @@
 <div id="home" class="overlay">
   <div class="homeTop">
     <span>⚓ NAVAL AIR COMMAND</span>
-    <span class="homeVersion">v3.9 PWA</span>
+    <span class="homeVersion">v3.9.2 PWA</span>
   </div>
   <div class="homeLayout">
     <section class="homeLeft">
@@ -542,7 +542,7 @@
           </div>
           <div id="tabOnlineStatus" style="font-weight:1000;color:#ffe2a8;text-align:center;min-height:30px"></div>
           <button class="campClose" id="onlineTestBtn">🔧 接続テスト</button>
-          <div class="controls">繋がらない時は、両方とも最新版（v3.9）を開いて、ホストが先にルームを作って待ってね。</div>
+          <div class="controls">繋がらない時は、両方とも最新版（v3.9.2）を開いて、ホストが先にルームを作って待ってね。</div>
         </div>
         <div class="homePane hidden" id="homePaneSettings">
           <h2>⚙️ 設定</h2>
@@ -3772,13 +3772,23 @@ function setFleetCommand(cmd,announce=true){
 }
 function landAssist(){
   if(mode!=="jet")return;
-  mode="landing";landT=0;landPhase=0;landFrom.copy(pj.g.position);landFromQ.copy(pj.g.quaternion);
+  mode="landing";landT=0;landPhase=0;returnBoosters.visible=true;landFrom.copy(pj.g.position);landFromQ.copy(pj.g.quaternion);
   const dist=pj.g.position.distanceTo(carrier.g.position);
   landDur=clamp(3.2+dist/260,3.2,9);
-  banner("🤖 自動操縦で母艦へ帰還中",2400);
+  banner("🚀 帰還用ロケットブースター噴射！！",2400);sfx.launchGo&&sfx.launchGo();
   msg("自動操縦ON。滑らかに着艦します");updateGuide();updateTouchLabels();
 }
 let landDur=4,landPhase=null;
+const returnBoosters=new THREE.Group();
+for(const sx of[-4.6,4.6]){
+  const pod=new THREE.Mesh(new THREE.CylinderGeometry(0.85,1.05,7,12),
+    new THREE.MeshStandardMaterial({color:0xf2f2f2,metalness:0.4,roughness:0.35}));
+  pod.rotation.x=Math.PI/2;pod.position.set(sx,-0.7,2.6);returnBoosters.add(pod);
+  const tip=new THREE.Mesh(new THREE.ConeGeometry(0.85,1.8,12),
+    new THREE.MeshStandardMaterial({color:0xd8242c,metalness:0.3,roughness:0.4}));
+  tip.rotation.x=-Math.PI/2;tip.position.set(sx,-0.7,-1.7);returnBoosters.add(tip);
+}
+returnBoosters.visible=false;pj.g.add(returnBoosters);
 function updateLaunchLand(dt){
   if(mode==="launch"){
     launchT+=dt;const k=clamp(launchT/1.95,0,1);
@@ -3819,24 +3829,29 @@ function updateLaunchLand(dt){
     const desiredHeading=yawTo(p,target);
     let dh=(desiredHeading-pj.heading)%(Math.PI*2);
     if(dh>Math.PI)dh-=Math.PI*2;if(dh<-Math.PI)dh+=Math.PI*2;
-    const turnRate=landPhase===2?0.55:0.95;
-    pj.heading+=clamp(dh,-turnRate*dt,turnRate*dt);
+    const turnRate=landPhase===2?0.7:1.55;
+    const aero=Math.abs(dh)>1.15&&landPhase<2;
+    if(aero&&!(pj.rollT>0)){pj.rollT=0.85;pj.rollDir=dh>0?1:-1;msg("🌀 バレルロールで進路変更！");}
+    pj.heading+=clamp(dh,-turnRate*(aero?1.7:1)*dt,turnRate*(aero?1.7:1)*dt);
     pj.bank=lerp(pj.bank,clamp(dh*1.4,-1.05,1.05),dt*3.2);
     const desiredPitch=clamp(Math.atan2(target.y-p.y,Math.max(60,distT)),-0.42,0.42);
     pj.loopAngle=lerp(pj.loopAngle||0,desiredPitch,dt*2.4);
     pj.pitch=pj.loopAngle;
-    const targetSpeed=landPhase===0?118:landPhase===1?82:46;
-    pj.speed=lerp(pj.speed,targetSpeed,dt*0.9);
-    pj.g.quaternion.setFromEuler(new THREE.Euler(pj.loopAngle,pj.heading,pj.bank,"YXZ"));
+    const targetSpeed=landPhase===0?355:landPhase===1?175:58;
+    pj.speed=lerp(pj.speed,targetSpeed,dt*2.6);
+    let rollAngle=0;
+    if(pj.rollT>0){pj.rollT-=dt;rollAngle=(pj.rollDir||1)*(1-Math.max(0,pj.rollT)/0.85)*Math.PI*2;}
+    pj.g.quaternion.setFromEuler(new THREE.Euler(pj.loopAngle,pj.heading,pj.bank+rollAngle,"YXZ"));
     forwardOf(pj.g,tmpV);
     p.addScaledVector(tmpV,pj.speed*dt);
+    if(pj.speed>120)launchFlame(p.clone(),tmpV,landPhase===0?3.2:2.0);
     if(p.y<deckY+1.2&&landPhase===2)p.y=deckY+1.2;
     showLaunchHud("🤖 AUTOPILOT RETURN",
       landPhase===0?"進入ゲートへ旋回中":landPhase===1?"最終進入":"着艦",
       landPhase===0?0.3:landPhase===1?0.65:0.9);
     const deckDist=Math.hypot(deck.x-p.x,deck.z-p.z);
     if(landPhase===2&&(deckDist<42||landT>26)){
-      hideLaunchHud();landPhase=null;
+      hideLaunchHud();landPhase=null;returnBoosters.visible=false;
       mode="ship";pj.active=false;pj.hp=pj.maxHp;pj.mslCd=0;pj.mslPrep=1;missileLock.progress=0;(pj.g.userData.hardpoints||[]).forEach(h=>h.visible=true);pj.ready=true;pj.arriving=false;parkPlayerJet();
       wingmen.forEach(w=>{if(!w.commanderJet&&w.state!=="down"&&w.state!=="arriving")w.state=npcAirWing?"combat":"parked";});
       banner("🛬 着艦成功！ 補給完了",1800);sfx.splash();
